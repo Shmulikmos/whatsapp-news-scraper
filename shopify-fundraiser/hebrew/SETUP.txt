@@ -1,0 +1,76 @@
+Fundraising campaign page for Shopify - final files
+====================================================
+
+FILES
+  crowdfunding-campaign.liquid   The campaign page. Paste it into a new theme section
+                                 named "crowdfunding-campaign".
+  donation-product-import.csv    Creates the donation product "תרומה" with 42 amounts
+                                 (10 to 50,000), each at its real price.
+                                 Do not open and re-save it in Excel.
+  campaign-desktop.png           Preview on a computer (sample data).
+  campaign-mobile.png            Preview on a phone, top of the page.
+  amounts-mobile.png             Preview on a phone, the donation box.
+  editor-warnings.png            Example of the yellow setup notes. They appear only
+                                 in the theme editor, never to visitors.
+  older-drafts/                  Earlier versions. Not needed; do not install them.
+
+FULL MANUAL (legal requirements, accessibility, security, testing, launch)
+  https://claude.ai/artifact/Bgsk4MNW77hH7e9LJ8iqBq
+
+QUICK SETUP
+  A. Donation product
+   1. If a "תרומה" product from an earlier attempt exists, delete it.
+   2. Products > Import > Add file > donation-product-import.csv >
+      Upload and preview > Import products.
+   3. Open the new product and spot-check a few amounts: price right, quantity 0,
+      "Continue selling when out of stock" ticked.
+   4. Add an image. Delete amounts you do not want, or add your own (Add variant,
+      set up like the others).
+  B. Page code
+   5. Online Store > Themes > ... > Edit code > Sections > Add a new section,
+      named crowdfunding-campaign.
+   6. Replace everything in it with crowdfunding-campaign.liquid. Save.
+  C. Product page
+   7. Online Store > Themes > Customize. Page selector > Products > Create template,
+      name "campaign", based on Default product.
+   8. Hide every section already in the template (eye icon).
+      Add section > Crowdfunding campaign.
+   9. Section settings > Donations > Donation product > תרומה. Save.
+  10. Products > תרומה > Theme template > campaign > Save.
+  11. Open yourstore.com/products/campaign
+  D. Your campaign (theme editor, Crowdfunding campaign section)
+  12. Campaign: title, subtitle, image or video, registration number, location, story.
+  13. Goal & progress: target and end date (YYYY-MM-DD). Leave "Amount raised comes
+      from" and "Donor count comes from" on Automatic.
+  14. Edit the four "Donation amount" blocks. Each amount must equal one of the
+      product's prices; otherwise a yellow note appears and visitors do not see it.
+  15. Write your real FAQ answers. Keep the section 46 note only if your approval
+      is valid. Save.
+  E. Easify fields (optional)
+  16. In the section: Add block > Apps > Easify. Information fields only
+      (dedication, message, ID number), nothing with a price.
+  F. Test
+  17. Without paying: choose 1,000 and click the donate button. The payment page
+      shows one item, quantity 1, total 1,000. Go back, choose 250 from the
+      "other amount" list: the payment page shows only 250.
+  18. With a real card: donate 10 from the list.
+  19. After a minute the page shows 10 raised and 1 donor. On the product, the
+      10 amount shows quantity -1. That negative number is the counter: do not
+      "correct" it.
+  20. Refund the order with Restock ticked. The page returns to 0.
+  G. Share
+  21. Content > Menus (in older admins: Online Store > Navigation) > Main menu >
+      Add menu item > Link > Products > תרומה > Add > Save.
+      Share yourstore.com/products/campaign
+
+RUNNING IT
+  Offline donations   Theme editor > Goal & progress > "Offline / manual amount"
+                      and "Offline / manual donors". Added to the automatic numbers.
+  Refunds             Tick Restock and the totals go down by themselves.
+  Changing amounts    Once an amount has donations, do not delete or re-price it.
+                      Add a new amount instead.
+
+STATUS
+  Tested with automated browser checks against a simulated store and with
+  Shopify's theme linter (no errors). Not yet run inside a real Shopify store:
+  steps 17-20 are the real test.

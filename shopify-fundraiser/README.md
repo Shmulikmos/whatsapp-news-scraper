@@ -1,0 +1,107 @@
+# Shopify Fundraiser (crowdfunding campaign page)
+
+A Kickstarter-style donation page for an Online Store 2.0 Shopify theme (e.g. Dawn).
+It shows a goal, a progress bar, a donor count, preset amounts plus an "other amount"
+list, campaign story, updates and FAQ. The amount raised and the donor count update
+**automatically** from the donation product's inventory — no app, no Shopify Flow required.
+
+Two language versions are included:
+
+| Folder | Language | Layout | Preset amounts |
+| --- | --- | --- | --- |
+| [`english/`](english/) | English | left-to-right | 50 / 100 / 250 / 500 |
+| [`hebrew/`](hebrew/) | Hebrew | right-to-left | 50 / 180 / 360 / 1000 |
+
+Each language folder contains:
+
+- `crowdfunding-campaign.liquid` — the theme section (paste into a new section).
+- `donation-product-import.csv` — creates the donation product with 42 amounts (10–50,000).
+- `SETUP.txt` — the setup steps for that language.
+- `preview-desktop.png`, `preview-mobile.png` — previews with sample data.
+- `editor-warnings.png` — example of the yellow setup notes shown only in the theme editor.
+
+**[`MANUAL.md`](MANUAL.md)** is the full operations manual: Israeli legal requirements
+(accessibility, privacy, anti-spam, tax receipts, amuta law, payments), the complete
+execution runbook, accessibility/security checklists, and how the automatic total works.
+
+---
+
+## How it works (the mechanism)
+
+- The **donation product** has one variant per amount, each priced at its amount
+  (a $180 donation is one unit of the "$180" variant). Checkout shows a single line
+  item at the real price — no cart-quantity hack, no store-wide cart-limit change.
+- Every variant has **Track quantity** on, quantity **0**, and **Continue selling when
+  out of stock** ticked. Each donation lowers that variant's quantity by one.
+- The page computes **amount raised = Σ (units sold × price)** and **donor count =
+  number of donations**, in Liquid, on the server. A negative quantity (e.g. −10 on the
+  $180 variant) means ten donations of $180 — it is the counter, not an error.
+- Offline donations (cash, bank transfer) are added by hand in the theme editor
+  (**Goal & progress → Offline / manual amount** and **Offline / manual donors**).
+
+---
+
+## Step-by-step installation (English)
+
+Paths assume the English version; for Hebrew use the files in `hebrew/`.
+
+### A. Create the donation product
+1. If a `Donation` product from an earlier attempt exists, delete it.
+2. **Products → Import → Add file**, choose `english/donation-product-import.csv`,
+   then **Upload and preview → Import products**.
+   Do not open and re-save the CSV in Excel (it can corrupt the encoding).
+3. Open the new **Donation** product. Spot-check a few amounts: the **Price** is right,
+   the **Available** quantity is **0**, and (click a variant → **Inventory**)
+   **Track quantity** and **Continue selling when out of stock** are both ticked, with
+   **Charge tax** off. To check all at once: select all variants → **Open bulk editor**
+   → add those columns.
+4. Add a product image with alt text. Delete amounts you don't want, or add your own
+   with **Add variant** (same inventory/tax settings).
+
+### B. Add the page code
+5. **Online Store → Themes → ⋯ → Edit code → Sections → Add a new section**, named
+   `crowdfunding-campaign`.
+6. Delete the starter content, paste all of `english/crowdfunding-campaign.liquid`, **Save**.
+
+### C. Create the product page template
+7. **Online Store → Themes → Customize.** In the page selector at the top choose
+   **Products → Create template**; name it `campaign`, based on **Default product**.
+8. In that template hide every existing section (eye icon), then **Add section →
+   Crowdfunding campaign**.
+9. In the section settings: **Donations → Donation product → Donation**. **Save**.
+10. In the admin: **Products → Donation → Theme template → `campaign` → Save**.
+11. Open `yourstore.com/products/campaign`.
+
+### D. Configure the campaign (theme editor)
+12. **Campaign:** title, subtitle, image or video, registration number, location, story.
+13. **Goal & progress:** target and end date (`YYYY-MM-DD`). Leave **Amount raised comes
+    from** and **Donor count comes from** on **Automatic**.
+14. **Donation amount** blocks (×4): set the amount (must equal one of the product's
+    prices — otherwise a yellow editor note appears and visitors don't see it), a title,
+    and what it funds. Tick **Highlight as most popular** on one.
+15. **Updates** / **FAQ**: write your own. Keep the tax-credit note only if it applies.
+16. **Currency symbol** (Donations section) defaults to `$` — set it to match your store
+    currency. The amounts themselves follow the store's currency format
+    (**Settings → General → Change currency formatting**).
+17. **Save.** Add the product to the menu: **Content → Menus → Main menu → Add menu item
+    → Link → Products → Donation**.
+
+### E. Test (real cards, before launch)
+18. Without paying: choose the largest amount and click donate — the payment page must
+    show **one item, quantity 1**, at that amount. Go back, pick another from the "other
+    amount" list — the payment page shows only that amount.
+19. Donate the smallest amount with a real card. Within a minute the page shows it raised
+    and 1 donor; the product's quantity for that amount shows **−1**.
+20. Refund with **Restock** ticked — the page returns to its previous total.
+
+> **Status:** the section passes Shopify's `theme-check` linter (no errors) and an
+> automated browser test suite against a simulated store. It has **not** run inside a live
+> Shopify store — steps 18–20 are the real test.
+
+---
+
+## Changing amounts later
+
+Once an amount has donations, **do not delete it or change its price** — its past
+donations would drop out of the total. Add a new variant instead. Full details and the
+"what moves the total" table are in [`MANUAL.md`](MANUAL.md).
