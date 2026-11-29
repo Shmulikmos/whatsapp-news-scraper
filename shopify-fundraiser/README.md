@@ -17,8 +17,13 @@ Each language folder contains:
 - `crowdfunding-campaign.liquid` — the theme section (paste into a new section).
 - `donation-product-import.csv` — creates the donation product with 42 amounts (10–50,000).
 - `SETUP.txt` — the setup steps for that language.
-- `preview-desktop.png`, `preview-mobile.png` — previews with sample data.
+- `preview-desktop.png`, `preview-mobile.png` — campaign-layout previews with sample data.
+- `preview-simple-desktop.png`, `preview-simple-mobile.png` — the simple donation-page layout.
 - `editor-warnings.png` — example of the yellow setup notes shown only in the theme editor.
+
+The section has two layouts, chosen with **Page layout** in its settings: **Campaign**
+(goal + progress bar + story + FAQ) and **Simple donation** (just the amount choices and
+any app fields — a plain Donate page). See "General (simple) donation page" below.
 
 **[`MANUAL.md`](MANUAL.md)** is the full operations manual: Israeli legal requirements
 (accessibility, privacy, anti-spam, tax receipts, amuta law, payments), the complete
@@ -99,6 +104,31 @@ Paths assume the English version; for Hebrew use the files in `hebrew/`.
 > Shopify store — steps 18–20 are the real test.
 
 ---
+
+## General (simple) donation page
+
+The same section doubles as a standing **Donate** page — no campaign goal or progress bar.
+In the section settings set **Page layout → Simple donation**. It keeps the 4 amount buttons,
+the "other amount" list and any app (Easify) fields, and hides the goal, progress bar, story,
+updates and FAQ.
+
+To build one:
+1. Use the same `Donation` product. Create a **second** product template (e.g. `donate`):
+   **Online Store → Themes → Customize → Products → Create template** → add **Crowdfunding
+   campaign**, and set **Page layout = Simple donation**. (Or set it on the `campaign` template
+   if you only want the simple page.)
+2. Point a product at it: **Products → Donation → Theme template → donate**, then share
+   `yourstore.com/products/<handle>`.
+3. **Easify fields:** in the section, **Add block → Apps → Easify**. Build the Easify option set
+   on that product with **information-only** fields (dedication name, "in memory of", a message,
+   ID number for the receipt, an "anonymous" checkbox, a fund/designation dropdown).
+
+**Keep the amount on the product's fixed-price variants, not on Easify.** The variants give one
+clean line item and a clean receipt; Easify only adds the extra fields. Shopify can't charge a
+freely typed price natively, so pricing a donation *through* Easify (a "type any amount" add-on)
+shows up as a quantity or a separate fee line at checkout — avoid it for tax receipts. When an
+Easify block is present the section automatically adds the donation to the cart (then goes to
+payment) so the Easify fields are saved on the order.
 
 ## Changing amounts later
 

@@ -102,6 +102,10 @@
   assign update_blocks = section.blocks | where: 'type', 'update'
   assign faq_blocks = section.blocks | where: 'type', 'faq'
   assign sid = section.id
+  assign is_simple = false
+  if section.settings.layout == 'simple'
+    assign is_simple = true
+  endif
 
   assign has_app_block = false
   for block in section.blocks
@@ -222,6 +226,12 @@
   #cf-{{ sid }} .cf__select:focus-visible { outline: 3px solid var(--cf-text); outline-offset: 2px; }
   #cf-{{ sid }} .cf__tier:has(.cf__radio:disabled) { opacity: .55; }
 
+  #cf-{{ sid }}.cf--simple .cf { max-width: 640px; }
+  #cf-{{ sid }}.cf--simple .cf__body { display: block; margin-top: 8px; }
+  #cf-{{ sid }}.cf--simple .cf__simple-media { margin: 0 auto 24px; max-width: 600px; }
+  #cf-{{ sid }}.cf--simple .cf__simple-media img { width: 100%; height: auto; border-radius: 14px; display: block; }
+  #cf-{{ sid }}.cf--simple .cf__h2 { text-align: center; }
+  #cf-{{ sid }}.cf--simple .cf__sticky { display: none !important; }
   #cf-{{ sid }} .cf__sticky { display: none; }
 
   @media (max-width: 860px) {
@@ -241,13 +251,18 @@
   @media (prefers-reduced-motion: reduce) { #cf-{{ sid }} .cf__bar { transition: none; } }
 </style>
 
-<div id="cf-{{ sid }}"{% if section.settings.direction != 'auto' %} dir="{{ section.settings.direction }}"{% endif %}>
+<div id="cf-{{ sid }}" class="{% if is_simple %}cf--simple{% endif %}"{% if section.settings.direction != 'auto' %} dir="{{ section.settings.direction }}"{% endif %}>
   <div class="cf">
     <header class="cf__head">
       <h1 class="cf__title">{{ section.settings.heading | default: page.title | default: cf_product.title }}</h1>
       {%- if section.settings.subheading != blank -%}<p class="cf__sub">{{ section.settings.subheading }}</p>{%- endif -%}
     </header>
 
+    {%- if is_simple -%}
+      {%- if section.settings.image != blank and section.settings.video == blank -%}
+        <div class="cf__simple-media">{{ section.settings.image | image_url: width: 1200 | image_tag: loading: 'lazy', sizes: '(min-width: 640px) 600px, 100vw', alt: section.settings.image.alt }}</div>
+      {%- endif -%}
+    {%- else -%}
     <div class="cf__top">
       <div>
         <div class="cf__media">
@@ -299,7 +314,9 @@
         {%- if section.settings.panel_note != blank -%}<p class="cf__note">{{ section.settings.panel_note }}</p>{%- endif -%}
       </aside>
     </div>
+    {%- endif -%}
 
+    {%- unless is_simple -%}
     <nav aria-label="{{ section.settings.nav_label | escape }}">
       <ul class="cf__nav">
         <li><a href="#cf-story-{{ sid }}">{{ section.settings.story_label }}</a></li>
@@ -308,8 +325,10 @@
         <li><a href="#cf-tiers-{{ sid }}">{{ section.settings.tiers_label }}</a></li>
       </ul>
     </nav>
+    {%- endunless -%}
 
     <div class="cf__body">
+      {%- unless is_simple -%}
       <div>
         <section class="cf__block" aria-labelledby="cf-story-{{ sid }}">
           <h2 class="cf__h2" id="cf-story-{{ sid }}">{{ section.settings.story_label }}</h2>
@@ -343,6 +362,7 @@
           </section>
         {%- endif -%}
       </div>
+      {%- endunless -%}
 
       <section aria-labelledby="cf-tiers-{{ sid }}">
         <h2 class="cf__h2" id="cf-tiers-{{ sid }}">{{ section.settings.tiers_label }}</h2>
@@ -692,6 +712,14 @@
   "class": "crowdfunding-campaign",
   "settings": [
     { "type": "header", "content": "Campaign" },
+    {
+      "type": "select", "id": "layout", "label": "Page layout",
+      "options": [
+        { "value": "campaign", "label": "Campaign (goal, progress bar, story, FAQ)" },
+        { "value": "simple", "label": "Simple donation (amounts only)" }
+      ],
+      "default": "campaign",
+      "info": "Simple donation hides the goal, progress bar, story, updates and FAQ — a plain Donate page with the amount choices and any app fields." },
     { "type": "text", "id": "heading", "label": "Title (empty = page or product title)", "default": "Together We Help — Fundraiser" },
     { "type": "text", "id": "subheading", "label": "Subtitle", "default": "Every donation brings us closer to the goal. Join us." },
     { "type": "image_picker", "id": "image", "label": "Main image", "info": "Add alt text to the image in Files." },
