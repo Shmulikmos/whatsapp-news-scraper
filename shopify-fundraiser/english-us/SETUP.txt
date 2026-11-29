@@ -1,0 +1,181 @@
+Fundraising pages for Shopify (English, United States) - final files
+=====================================================================
+
+FILES
+  crowdfunding-campaign.liquid          The page. Paste it into a new theme section
+                                        named "crowdfunding-campaign". One file, two
+                                        layouts: Campaign (goal, progress bar, story,
+                                        FAQ) and Simple donation (amounts only).
+                                        Layout is left-to-right.
+  donation-product-import.csv           Creates the campaign product "Donation" with
+                                        42 amounts (10 to 50,000), each at its real
+                                        price. Page address: /products/campaign
+  general-donation-product-import.csv   Creates the product "General Donation" with
+                                        the same 42 amounts, for the general donation
+                                        page. Page address: /products/donate
+                                        Do not open and re-save either file in Excel.
+  preview-desktop.png                   Campaign layout on a computer (sample data).
+  preview-mobile.png                    Campaign layout on a phone.
+  preview-simple-desktop.png            Simple donation layout. The "Dedication name"
+  preview-simple-mobile.png             box is a stand-in that shows where an app's
+                                        fields (such as Easify) appear.
+  editor-warnings.png                   Example of the yellow setup notes. They appear
+                                        only in the theme editor, never to visitors.
+  EASIFY.md                             What the Easify Product Options app offers and
+                                        how to add its fields to these pages. In the
+                                        repository it sits one folder up.
+
+CURRENCY
+  Amounts shown on the page follow your store currency format
+  (Settings > General > Change currency formatting).
+  The donate button and the typed-amount field use the "Currency symbol" setting
+  in the section (default "$"). Set it to match your store currency.
+
+US TAX WORDING (501(c)(3))
+  The sample text is written for a US charity that holds IRS 501(c)(3) status
+  and has its own EIN. Three places carry it. Edit all three in the theme editor
+  before you publish, on each page (each page has its own settings):
+    Campaign > Organization line     Says "501(c)(3) nonprofit" and "EIN 00-0000000".
+                                     Replace 00-0000000 with your real EIN. Keep this
+                                     line short: a long one wraps on phones and can
+                                     split the EIN across two lines.
+    Donations > Note under main      "Donations are tax-deductible to the extent
+    button                           allowed by law."
+    FAQ block "Is my donation        Names Section 501(c)(3) of the Internal Revenue
+    tax-deductible?"                 Code and repeats the EIN. Replace the EIN here too.
+  On the campaign page the organization line is under the photo and the note is
+  under the main button. On the simple donation page both are under the donate
+  button, and there is no FAQ.
+  These statements are only true if the organization that receives the money is
+  the 501(c)(3) itself (or its fiscal sponsor). If it is not, delete them.
+
+  Receipt email
+    A US donor needs a written acknowledgment from the charity to deduct any single
+    gift of $250 or more. Shopify's order confirmation email is the receipt here,
+    so add your details to it: Settings > Notifications > Customer notifications >
+    Order confirmation > Edit code. Wording to add, if it is true for you:
+      [Organization name] is a 501(c)(3) tax-exempt organization, EIN 00-0000000.
+      No goods or services were provided in exchange for this contribution.
+
+  State rules
+    Most US states require a charity to register before asking their residents
+    for donations, and some require a set disclosure sentence on the page. Ask
+    your accountant or attorney which apply to you. A disclosure can go in an
+    extra FAQ block or at the end of the Story.
+
+CAMPAIGN PAGE SETUP
+  A. Donation product
+   1. If a "Donation" product from an earlier attempt exists, delete it.
+   2. Products > Import > Add file > donation-product-import.csv >
+      Upload and preview > Import products.
+   3. Open the new product and spot-check a few amounts: price right, quantity 0,
+      "Continue selling when out of stock" ticked, "Charge tax" off.
+   4. Add an image. Delete amounts you do not want, or add your own (Add variant,
+      set up like the others).
+  B. Page code
+   5. Online Store > Themes > ... > Edit code > Sections > Add a new section,
+      named crowdfunding-campaign.
+   6. Replace everything in it with crowdfunding-campaign.liquid. Save.
+  C. Product page
+   7. Online Store > Themes > Customize. Page selector > Products > Create template,
+      name "campaign", based on Default product.
+   8. Hide every section already in the template (eye icon).
+      Add section > Crowdfunding campaign.
+   9. Section settings > Donations > Donation product > Donation. Save.
+  10. Products > Donation > Theme template > campaign > Save.
+  11. Open yourstore.com/products/campaign
+  D. Your campaign (theme editor, Crowdfunding campaign section)
+  12. Campaign: title, subtitle, image or video, organization line (your EIN),
+      location, story.
+  13. Goal & progress: target and end date (YYYY-MM-DD). Leave "Amount raised comes
+      from" and "Donor count comes from" on Automatic.
+  14. Edit the four "Donation amount" blocks. Each amount must equal one of the
+      product's prices; otherwise a yellow note appears and visitors do not see it.
+  15. Write your real FAQ answers, including your EIN in the tax-deductible answer.
+      Check the note under the main button (see US TAX WORDING above). Save.
+  E. Test
+  16. Without paying: choose 500 and click the donate button. The payment page
+      shows one item, quantity 1, total 500. Go back, choose 200 from the
+      "other amount" list: the payment page shows only 200.
+      (The list holds every amount that is not one of the highlighted blocks,
+      so 50, 100, 250 and 500 are not in it unless you change the blocks.)
+  17. With a real card: donate the smallest amount.
+  18. After a minute the page shows that amount raised and 1 donor. On the product,
+      that amount shows quantity -1. That negative number is the counter: do not
+      "correct" it.
+  19. Refund the order with Restock ticked. The page returns to 0.
+  F. Share
+  20. Content > Menus (older admins: Online Store > Navigation) > Main menu >
+      Add menu item > Link > Products > Donation > Add > Save.
+      Share yourstore.com/products/campaign
+
+GENERAL DONATION PAGE (no goal, no progress bar)
+  A standing "Donate" page made from the same section, already installed in
+  step 6. It gets its own product. A product can use only one page template, so
+  this lets both pages be live at once, and it keeps general gifts out of the
+  campaign's total.
+  21. Products > Import > Add file > general-donation-product-import.csv >
+      Upload and preview > Import products. This creates "General Donation" at
+      yourstore.com/products/donate. If your store already has a product at that
+      address, the import skips it: rename or delete the old one first.
+      Spot-check it as in step 3 and add an image.
+  22. Online Store > Themes > Customize. Page selector > Products > Create template,
+      name "donate", based on Default product. Hide every section already in it.
+      Add section > Crowdfunding campaign.
+  23. Section settings:
+        Campaign > Page layout > Simple donation
+        Donations > Donation product > General Donation
+      Edit the title and subtitle. The main image is optional. Set the organization
+      line and the note under main button (see US TAX WORDING above). Save.
+  24. Edit the four "Donation amount" blocks, as in step 14.
+  25. Products > General Donation > Theme template > donate > Save.
+  26. Open yourstore.com/products/donate and test it as in steps 16-19. The total
+      on the campaign page must not move when you donate here.
+  What it shows   Title, subtitle, optional image, the highlighted amounts, the
+                  "other amount" list, the donate button. Under the button: the
+                  receipt note, the tax note and the organization line.
+  What it hides   Goal, progress bar, donors, days left, video, location, story,
+                  updates, FAQ. Their settings are ignored on this page.
+
+EXTRA FIELDS WITH EASIFY (dedication name, message, anonymous gift ...)
+  The Easify Product Options app adds fields to a product page. What the donor
+  enters is saved on the order, under the donation item. Use it for information
+  fields only and keep the amount on the product's own amounts: Easify has no
+  "type any amount" field, and its price add-ons (paid plan) are extra charges
+  listed separately on the payment page, and do not work with discount codes.
+  27. In Easify, create an option set with your fields and assign it to the product
+      ("General Donation", "Donation", or both).
+  28. Online Store > Themes > Customize > App embeds: switch on
+      "Easify Product Options" and click Save. Do this again if you change theme.
+  29. Open the page template (donate or campaign). In the Crowdfunding campaign
+      section: Add block > Apps > Easify Product Options. Save.
+      The fields appear inside the donation form, between the amounts and the
+      donate button. While an app block is in the section, the donation is added
+      to the cart and the donor is sent straight on to payment, so the fields are
+      saved with it.
+  30. To show the fields in the donor's email: Settings > Notifications >
+      Customer notifications > Order confirmation > Edit code, and add the snippet
+      from Easify's guide "Show Custom Options On Order Confirmation Emails".
+  31. Test on the live page with a real donation of the smallest amount. Check:
+        - the fields show on the page;
+        - a required field left empty stops the donation;
+        - the payment page shows one item, quantity 1, at the chosen amount;
+        - the order in Shopify admin lists the field values under the item.
+  If the fields do not show, or do not reach the order, redo steps 27-29, then
+  write to Easify's live chat. Tell them the page is a custom theme section with a
+  standard product form (action /cart/add), a submit button named "add", and
+  their app block inside that form.
+  More detail, including what each Easify plan includes: EASIFY.md
+
+RUNNING IT
+  Offline donations   Theme editor > Goal & progress > "Offline / manual amount"
+                      and "Offline / manual donors". Added to the automatic numbers.
+  Refunds             Tick Restock and the totals go down by themselves.
+  Changing amounts    Once an amount has donations, do not delete or re-price it.
+                      Add a new amount instead.
+
+STATUS
+  Tested with automated browser checks against a simulated store, in both layouts,
+  and with Shopify's theme linter (no errors). A stand-in field inside the form was
+  checked to travel with the donation. Not yet run inside a real Shopify store, and
+  not yet tested with the real Easify app: steps 16-19, 26 and 31 are the real test.

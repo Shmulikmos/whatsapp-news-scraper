@@ -34,3 +34,6 @@ Thumbs.db
 dist/
 build/
 credentials.json
+
+# Shopify fundraiser: the product import files are deliverables, not scraper output
+!shopify-fundraiser/**/*.csv

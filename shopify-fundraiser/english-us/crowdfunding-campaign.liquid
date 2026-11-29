@@ -1,0 +1,869 @@
+{%- comment -%}
+  Crowdfunding campaign page — Shopify Online Store 2.0 section
+  Install: Online Store → Themes → ⋯ → Edit code → Sections → Add a new section
+           named "crowdfunding-campaign", paste this file, Save.
+  Use:     put it on a PRODUCT template assigned to the donation product
+           (Customize → Products → Create template → Add section).
+
+  Donation product: ONE product (for example "Donation") with ONE VARIANT PER AMOUNT,
+  each variant priced at its amount (50, 180, 360 …). Tax off, not a physical
+  product. A donation is 1 unit of the chosen variant, so checkout shows a single
+  item at its real price.
+    • "Donation amount" blocks highlight amounts: each block's amount must equal
+      the price of one variant.
+    • Every other variant appears in the "other amount" list.
+  Automatic total and donor count: on every variant turn ON "Track quantity",
+  quantity 0, and tick "Continue selling when out of stock". Each donation lowers
+  the quantity of its variant by 1; the page adds up (units sold × price).
+  Optional free typing: add a variant priced exactly 1 and tick "Also allow a
+  freely typed amount". A typed amount with no matching variant is sent as that
+  many 1-units, which needs Settings → Checkout → Add-to-cart limit raised.
+  Apps (Easify …): add the app's block inside this section; its fields render
+  inside the donation form.
+{%- endcomment -%}
+
+{%- liquid
+  assign cf_product = section.settings.donation_product
+  if cf_product == blank and product != blank
+    assign cf_product = product
+  endif
+
+  assign goal_cents = section.settings.goal | default: 0 | times: 100 | round
+  assign offline_cents = section.settings.raised_manual | default: 0 | times: 100 | round
+
+  assign online_cents = 0
+  assign online_count = 0
+  assign untracked_count = 0
+  assign deny_count = 0
+  if cf_product != blank
+    for v in cf_product.variants
+      assign sold = 0 | minus: v.inventory_quantity
+      if v.inventory_management == blank
+        assign sold = v.inventory_quantity | abs
+        assign untracked_count = untracked_count | plus: 1
+      elsif v.inventory_policy != 'continue'
+        assign deny_count = deny_count | plus: 1
+      endif
+      if sold > 0
+        assign line_cents = sold | times: v.price
+        assign online_cents = online_cents | plus: line_cents
+        if v.price > 100
+          assign online_count = online_count | plus: sold
+        endif
+      endif
+    endfor
+  endif
+
+  assign raised_cents = offline_cents
+  case section.settings.raised_source
+    when 'inventory'
+      assign raised_cents = online_cents | plus: offline_cents
+    when 'metafield'
+      if cf_product.metafields.fundraiser.raised != blank
+        assign raised_cents = cf_product.metafields.fundraiser.raised.value | times: 100 | round | plus: offline_cents
+      endif
+  endcase
+  if raised_cents < 0
+    assign raised_cents = 0
+  endif
+
+  assign donors = section.settings.donors_manual | default: 0
+  case section.settings.donors_source
+    when 'inventory'
+      assign donors = donors | plus: online_count
+    when 'metafield'
+      if cf_product.metafields.fundraiser.donors != blank
+        assign donors = cf_product.metafields.fundraiser.donors.value | plus: donors
+      endif
+  endcase
+
+  assign pct = 0
+  if goal_cents > 0
+    assign pct = raised_cents | times: 100.0 | divided_by: goal_cents | round
+  endif
+  assign bar_pct = pct
+  if bar_pct > 100
+    assign bar_pct = 100
+  endif
+
+  assign days_left = nil
+  if section.settings.end_date != blank
+    assign end_ts = section.settings.end_date | date: '%s' | plus: 86399
+    assign now_ts = 'now' | date: '%s' | times: 1
+    assign diff = end_ts | minus: now_ts
+    if diff > 0
+      assign days_left = diff | divided_by: 86400 | floor
+    else
+      assign days_left = -1
+    endif
+  endif
+
+  assign tier_blocks = section.blocks | where: 'type', 'tier'
+  assign update_blocks = section.blocks | where: 'type', 'update'
+  assign faq_blocks = section.blocks | where: 'type', 'faq'
+  assign sid = section.id
+  assign is_simple = false
+  if section.settings.layout == 'simple'
+    assign is_simple = true
+  endif
+
+  assign has_app_block = false
+  for block in section.blocks
+    if block.type == '@app'
+      assign has_app_block = true
+    endif
+  endfor
+  assign mode = section.settings.checkout_mode | default: 'auto'
+  if mode == 'auto'
+    if has_app_block
+      assign mode = 'form'
+    else
+      assign mode = 'permalink'
+    endif
+  endif
+-%}
+
+<style>
+  #cf-{{ sid }} {
+    --cf-accent: {{ section.settings.accent_color }};
+    --cf-accent-ink: {{ section.settings.accent_text_color }};
+    --cf-text: {{ section.settings.text_color }};
+    --cf-muted: color-mix(in srgb, var(--cf-text) 68%, transparent);
+    --cf-bg: {{ section.settings.background_color }};
+    --cf-line: color-mix(in srgb, var(--cf-text) 14%, transparent);
+    --cf-soft: color-mix(in srgb, var(--cf-text) 5%, transparent);
+    background: var(--cf-bg); color: var(--cf-text);
+    padding-block: 40px 96px; line-height: 1.55; text-align: start;
+  }
+  #cf-{{ sid }} :is(h1, h2, h3) { color: inherit; }
+  #cf-{{ sid }} label { margin: 0; font-size: inherit; text-transform: none; letter-spacing: inherit; }
+  #cf-{{ sid }} *, #cf-{{ sid }} *::before, #cf-{{ sid }} *::after { box-sizing: border-box; }
+  #cf-{{ sid }} .cf { max-width: 1160px; margin-inline: auto; padding-inline: 20px; }
+  #cf-{{ sid }} .cf__head { text-align: center; max-width: 760px; margin: 0 auto 28px; }
+  #cf-{{ sid }} .cf__title { font-size: clamp(1.8em, 4.2vw, 2.8em); line-height: 1.15; margin: 0 0 10px; }
+  #cf-{{ sid }} .cf__sub { color: var(--cf-muted); font-size: 1.1em; margin: 0; }
+
+  #cf-{{ sid }} .cf__top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 32px; align-items: start; }
+  #cf-{{ sid }} .cf__media { border-radius: 14px; overflow: hidden; background: var(--cf-soft); aspect-ratio: 16 / 9; }
+  #cf-{{ sid }} .cf__media img, #cf-{{ sid }} .cf__media iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+  #cf-{{ sid }} .cf__meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: var(--cf-muted); font-size: .95em; }
+
+  #cf-{{ sid }} .cf__panel { position: sticky; top: calc(var(--header-height, 0px) + 24px); }
+  #cf-{{ sid }} .cf__track { height: 10px; border-radius: 999px; background: var(--cf-line); overflow: hidden; margin-bottom: 18px; }
+  #cf-{{ sid }} .cf__bar { display: block; height: 100%; width: 0; background: var(--cf-accent); border-radius: inherit; transition: width 1.4s cubic-bezier(.22,1,.36,1); }
+  #cf-{{ sid }} .cf__bar.is-visible { width: {{ bar_pct }}%; }
+  #cf-{{ sid }} .cf__stat { margin: 0 0 16px; }
+  #cf-{{ sid }} .cf__num { display: block; font-size: 2em; font-weight: 800; line-height: 1.1; }
+  #cf-{{ sid }} .cf__stat--main .cf__num { color: var(--cf-accent); font-size: 2.4em; }
+  #cf-{{ sid }} .cf__label { color: var(--cf-muted); }
+  #cf-{{ sid }} .cf__btn {
+    display: block; width: 100%; padding: 16px; border: 0; border-radius: 10px; cursor: pointer; line-height: 1.3; letter-spacing: normal; min-height: 0;
+    background: var(--cf-accent); color: var(--cf-accent-ink); font: inherit; font-size: 1.1em; font-weight: 800;
+    text-align: center; text-decoration: none;
+  }
+  #cf-{{ sid }} .cf__btn:hover { filter: brightness(1.08); }
+  #cf-{{ sid }} .cf__btn:focus-visible, #cf-{{ sid }} a:focus-visible, #cf-{{ sid }} summary:focus-visible { outline: 3px solid var(--cf-text); outline-offset: 3px; }
+  #cf-{{ sid }} .cf__btn[disabled] { opacity: .5; cursor: not-allowed; }
+  #cf-{{ sid }} .cf__note { font-size: .9em; color: var(--cf-muted); margin: 10px 0 0; }
+  #cf-{{ sid }} .cf__done { font-weight: 700; color: var(--cf-accent); margin: 0 0 14px; }
+
+  #cf-{{ sid }} .cf__nav { display: flex; gap: 8px; margin: 48px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--cf-line); overflow-x: auto; }
+  #cf-{{ sid }} .cf__nav a { display: block; padding: 14px 16px; color: inherit; text-decoration: none; font-weight: 700; white-space: nowrap; border-bottom: 3px solid transparent; }
+  #cf-{{ sid }} .cf__nav a:hover { border-color: var(--cf-accent); }
+  #cf-{{ sid }} .cf__nav .cf__count { color: var(--cf-muted); font-weight: 400; }
+
+  #cf-{{ sid }} .cf__body { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 32px; margin-top: 32px; align-items: start; }
+  #cf-{{ sid }} .cf__h2 { font-size: 1.5em; margin: 0 0 16px; scroll-margin-top: calc(var(--header-height, 66px) + 24px); }
+  #cf-{{ sid }} .cf__block + .cf__block { margin-top: 48px; }
+  #cf-{{ sid }} .cf__story { line-height: 1.75; font-size: 1.05em; }
+  #cf-{{ sid }} .cf__story img { max-width: 100%; height: auto; border-radius: 10px; }
+
+  #cf-{{ sid }} .cf__update { border-inline-start: 3px solid var(--cf-accent); padding: 4px 16px 4px; margin-bottom: 24px; }
+  #cf-{{ sid }} .cf__update h3 { margin: 4px 0 8px; font-size: 1.15em; }
+  #cf-{{ sid }} .cf__date { color: var(--cf-muted); font-size: .9em; }
+
+  #cf-{{ sid }} .cf__faq details { border-bottom: 1px solid var(--cf-line); }
+  #cf-{{ sid }} .cf__faq summary { cursor: pointer; padding: 16px 0; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  #cf-{{ sid }} .cf__faq summary::-webkit-details-marker { display: none; }
+  #cf-{{ sid }} .cf__faq summary::after { content: "+"; font-size: 1.3em; line-height: 1; }
+  #cf-{{ sid }} .cf__faq details[open] summary::after { content: "−"; }
+  #cf-{{ sid }} .cf__faq .cf__answer { padding: 0 0 16px; color: var(--cf-muted); line-height: 1.7; }
+
+  #cf-{{ sid }} .cf__tiers { display: grid; gap: 16px; }
+  #cf-{{ sid }} .cf__tier { border: 1px solid var(--cf-line); border-radius: 12px; padding: 20px; background: color-mix(in srgb, var(--cf-bg) 92%, white); }
+  #cf-{{ sid }} .cf__tier:hover { border-color: var(--cf-accent); }
+  #cf-{{ sid }} .cf__tier-amount { font-size: 1.6em; font-weight: 800; margin: 0; }
+  #cf-{{ sid }} .cf__tier-title { font-size: 1.1em; margin: 6px 0 8px; }
+  #cf-{{ sid }} .cf__tier-text { color: var(--cf-muted); line-height: 1.6; margin: 0 0 14px; }
+  #cf-{{ sid }} .cf__tier-text p { margin: 0; }
+  #cf-{{ sid }} .cf__badge { display: inline-block; align-self: flex-start; font-size: .8em; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--cf-accent); color: var(--cf-accent-ink); margin-bottom: 8px; }
+
+  #cf-{{ sid }} .cf__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #cf-{{ sid }} .cf__fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #cf-{{ sid }} label.cf__tier { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
+  #cf-{{ sid }} .cf__tier-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  #cf-{{ sid }} .cf__tier-amount { display: block; font-size: 1.6em; font-weight: 800; line-height: 1.2; }
+  #cf-{{ sid }} .cf__tier-title { display: block; font-weight: 700; margin: 2px 0 4px; }
+  #cf-{{ sid }} .cf__tier-text { display: block; margin: 0; }
+  #cf-{{ sid }} .cf__radio { width: 22px; height: 22px; margin: 6px 0 0; accent-color: var(--cf-accent); flex: 0 0 auto; }
+  #cf-{{ sid }} .cf__tier:has(.cf__radio:checked) { border: 2px solid var(--cf-accent); background: color-mix(in srgb, var(--cf-accent) 7%, var(--cf-bg)); }
+  #cf-{{ sid }} .cf__radio:focus-visible { outline: 3px solid var(--cf-text); outline-offset: 2px; }
+  #cf-{{ sid }} .cf__tier--custom[hidden] { display: none; }
+  #cf-{{ sid }} .cf__custom-choice { display: flex; gap: 14px; align-items: center; cursor: pointer; }
+  #cf-{{ sid }} .cf__custom-choice .cf__radio { margin: 0; }
+  #cf-{{ sid }} .cf__custom-field { display: flex; align-items: center; gap: 8px; margin-top: 12px; border: 1px solid color-mix(in srgb, var(--cf-text) 45%, transparent); border-radius: 10px; padding: 0 14px; background: var(--cf-bg); }
+  #cf-{{ sid }} .cf__custom-field:focus-within { outline: 3px solid var(--cf-text); outline-offset: 2px; }
+  #cf-{{ sid }} .cf__cur { font-weight: 800; font-size: 1.3em; }
+  #cf-{{ sid }} .cf__input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 1.3em; font-weight: 700; padding: 12px 0; outline: none; width: 100%; height: auto; margin: 0; border-radius: 0; box-shadow: none; }
+  #cf-{{ sid }} .cf__hint { display: block; font-size: .85em; color: var(--cf-muted); margin-top: 6px; }
+  #cf-{{ sid }} .cf__error { color: #b3261e; font-weight: 700; margin: 12px 0 0; min-height: 0; }
+  #cf-{{ sid }} .cf__error:empty { display: none; }
+  #cf-{{ sid }} .cf__submit { margin-top: 16px; }
+  #cf-{{ sid }} .cf__app { margin-top: 20px; }
+  #cf-{{ sid }} .cf__warn { background: #fff4ce; color: #4a3b00; padding: 10px 14px; border-radius: 8px; margin: 0 0 10px; font-size: .9em; direction: ltr; text-align: left; }
+
+  #cf-{{ sid }} .cf__select { display: block; width: 100%; margin: 12px 0 0; padding: 12px 14px; height: auto; min-height: 0; font: inherit; font-size: 1.15em; font-weight: 700; color: inherit; background-color: var(--cf-bg); border: 1px solid color-mix(in srgb, var(--cf-text) 45%, transparent); border-radius: 10px; box-shadow: none; appearance: auto; -webkit-appearance: menulist; }
+  #cf-{{ sid }} .cf__select:focus-visible { outline: 3px solid var(--cf-text); outline-offset: 2px; }
+  #cf-{{ sid }} .cf__tier:has(.cf__radio:disabled) { opacity: .55; }
+
+  #cf-{{ sid }}.cf--simple .cf { max-width: 640px; }
+  #cf-{{ sid }}.cf--simple .cf__body { display: block; margin-top: 8px; }
+  #cf-{{ sid }}.cf--simple .cf__simple-media { margin: 0 auto 24px; max-width: 600px; }
+  #cf-{{ sid }}.cf--simple .cf__simple-media img { width: 100%; height: auto; border-radius: 14px; display: block; }
+  #cf-{{ sid }}.cf--simple .cf__h2 { text-align: center; }
+  #cf-{{ sid }}.cf--simple .cf__sticky { display: none !important; }
+  #cf-{{ sid }} .cf__sticky { display: none; }
+
+  @media (max-width: 860px) {
+    #cf-{{ sid }} .cf__top, #cf-{{ sid }} .cf__body { grid-template-columns: 1fr; }
+    #cf-{{ sid }} .cf__panel { position: static; }
+    #cf-{{ sid }} .cf__panel .cf__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+    #cf-{{ sid }} .cf__panel .cf__stat--main { grid-column: 1 / -1; margin-bottom: 4px; }
+    #cf-{{ sid }} .cf__panel .cf__num { font-size: 1.35em; }
+    #cf-{{ sid }} .cf__stat--main .cf__num { font-size: 2em; }
+    #cf-{{ sid }} .cf__sticky {
+      display: flex; gap: 12px; align-items: center; position: fixed; inset-inline: 0; bottom: 0; z-index: 20;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--cf-bg); border-top: 1px solid var(--cf-line);
+    }
+    #cf-{{ sid }} .cf__sticky .cf__btn { flex: 0 0 auto; width: auto; padding: 12px 22px; }
+    #cf-{{ sid }} .cf__sticky-text { flex: 1; font-size: .9em; }
+  }
+  @media (prefers-reduced-motion: reduce) { #cf-{{ sid }} .cf__bar { transition: none; } }
+</style>
+
+<div id="cf-{{ sid }}" class="{% if is_simple %}cf--simple{% endif %}"{% if section.settings.direction != 'auto' %} dir="{{ section.settings.direction }}"{% endif %}>
+  <div class="cf">
+    <header class="cf__head">
+      <h1 class="cf__title">{{ section.settings.heading | default: page.title | default: cf_product.title }}</h1>
+      {%- if section.settings.subheading != blank -%}<p class="cf__sub">{{ section.settings.subheading }}</p>{%- endif -%}
+    </header>
+
+    {%- if is_simple -%}
+      {%- if section.settings.image != blank and section.settings.video == blank -%}
+        <div class="cf__simple-media">{{ section.settings.image | image_url: width: 1200 | image_tag: loading: 'lazy', sizes: '(min-width: 640px) 600px, 100vw', alt: section.settings.image.alt }}</div>
+      {%- endif -%}
+    {%- else -%}
+    <div class="cf__top">
+      <div>
+        <div class="cf__media">
+          {%- if section.settings.video != blank -%}
+            {%- if section.settings.video.type == 'youtube' -%}
+              <iframe src="https://www.youtube-nocookie.com/embed/{{ section.settings.video.id }}?rel=0" title="{{ section.settings.video_title | escape }}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            {%- else -%}
+              <iframe src="https://player.vimeo.com/video/{{ section.settings.video.id }}?dnt=1" title="{{ section.settings.video_title | escape }}" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>
+            {%- endif -%}
+          {%- elsif section.settings.image != blank -%}
+            {{ section.settings.image | image_url: width: 1600 | image_tag: loading: 'eager', sizes: '(min-width: 860px) 65vw, 100vw', alt: section.settings.image.alt }}
+          {%- endif -%}
+        </div>
+        {%- if section.settings.org_line != blank or section.settings.location != blank -%}
+          <div class="cf__meta">
+            {%- if section.settings.org_line != blank -%}<span>{{ section.settings.org_line }}</span>{%- endif -%}
+            {%- if section.settings.location != blank -%}<span><span aria-hidden="true">📍</span> {{ section.settings.location }}</span>{%- endif -%}
+          </div>
+        {%- endif -%}
+      </div>
+
+      <aside class="cf__panel" aria-label="{{ section.settings.status_label | escape }}">
+        <div class="cf__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ bar_pct }}" aria-label="{{ pct }}% {{ section.settings.of_goal_label | escape }}">
+          <div class="cf__bar{% if request.design_mode %} is-visible{% endif %}" data-cf-bar></div>
+        </div>
+        <div class="cf__stats">
+          <p class="cf__stat cf__stat--main">
+            <span class="cf__num">{{ raised_cents | money_without_trailing_zeros }}</span>
+            <span class="cf__label">{{ section.settings.raised_label }} {{ goal_cents | money_without_trailing_zeros }} ({{ pct }}%)</span>
+          </p>
+          {%- if donors > 0 -%}
+            <p class="cf__stat">
+              <span class="cf__num">{{ donors }}</span>
+              <span class="cf__label">{{ section.settings.donors_label }}</span>
+            </p>
+          {%- endif -%}
+          {%- if days_left != nil -%}
+            <p class="cf__stat">
+              {%- if days_left >= 0 -%}
+                <span class="cf__num">{{ days_left }}</span><span class="cf__label">{{ section.settings.days_label }}</span>
+              {%- else -%}
+                <span class="cf__num">✓</span><span class="cf__label">{{ section.settings.ended_label }}</span>
+              {%- endif -%}
+            </p>
+          {%- endif -%}
+        </div>
+        {%- if pct >= 100 and section.settings.reached_message != blank -%}<p class="cf__done">{{ section.settings.reached_message }}</p>{%- endif -%}
+        <a class="cf__btn" href="#cf-tiers-{{ sid }}">{{ section.settings.button_label }}</a>
+        {%- if section.settings.panel_note != blank -%}<p class="cf__note">{{ section.settings.panel_note }}</p>{%- endif -%}
+      </aside>
+    </div>
+    {%- endif -%}
+
+    {%- unless is_simple -%}
+    <nav aria-label="{{ section.settings.nav_label | escape }}">
+      <ul class="cf__nav">
+        <li><a href="#cf-story-{{ sid }}">{{ section.settings.story_label }}</a></li>
+        {%- if update_blocks.size > 0 -%}<li><a href="#cf-updates-{{ sid }}">{{ section.settings.updates_label }} <span class="cf__count">{{ update_blocks.size }}</span></a></li>{%- endif -%}
+        {%- if faq_blocks.size > 0 -%}<li><a href="#cf-faq-{{ sid }}">{{ section.settings.faq_label }}</a></li>{%- endif -%}
+        <li><a href="#cf-tiers-{{ sid }}">{{ section.settings.tiers_label }}</a></li>
+      </ul>
+    </nav>
+    {%- endunless -%}
+
+    <div class="cf__body">
+      {%- unless is_simple -%}
+      <div>
+        <section class="cf__block" aria-labelledby="cf-story-{{ sid }}">
+          <h2 class="cf__h2" id="cf-story-{{ sid }}">{{ section.settings.story_label }}</h2>
+          <div class="cf__story rte">
+            {%- if section.settings.story != blank -%}{{ section.settings.story }}{%- elsif page.content != blank -%}{{ page.content }}{%- else -%}{{ cf_product.description }}{%- endif -%}
+          </div>
+        </section>
+
+        {%- if update_blocks.size > 0 -%}
+          <section class="cf__block" aria-labelledby="cf-updates-{{ sid }}">
+            <h2 class="cf__h2" id="cf-updates-{{ sid }}">{{ section.settings.updates_label }}</h2>
+            {%- for block in update_blocks -%}
+              <article class="cf__update" {{ block.shopify_attributes }}>
+                {%- if block.settings.date != blank -%}<span class="cf__date">{{ block.settings.date }}</span>{%- endif -%}
+                <h3>{{ block.settings.title }}</h3>
+                <div>{{ block.settings.text }}</div>
+              </article>
+            {%- endfor -%}
+          </section>
+        {%- endif -%}
+
+        {%- if faq_blocks.size > 0 -%}
+          <section class="cf__block cf__faq" aria-labelledby="cf-faq-{{ sid }}">
+            <h2 class="cf__h2" id="cf-faq-{{ sid }}">{{ section.settings.faq_label }}</h2>
+            {%- for block in faq_blocks -%}
+              <details {{ block.shopify_attributes }}>
+                <summary>{{ block.settings.question }}</summary>
+                <div class="cf__answer">{{ block.settings.answer }}</div>
+              </details>
+            {%- endfor -%}
+          </section>
+        {%- endif -%}
+      </div>
+      {%- endunless -%}
+
+      <section aria-labelledby="cf-tiers-{{ sid }}">
+        <h2 class="cf__h2" id="cf-tiers-{{ sid }}">{{ section.settings.tiers_label }}</h2>
+
+        {%- if cf_product == blank -%}
+          {%- if request.design_mode -%}<p class="cf__warn">Choose the donation product in the section settings, or put this section on the donation product's own template.</p>{%- endif -%}
+        {%- else -%}
+          {%- liquid
+            assign min_amt = section.settings.min_amount | default: 1
+            assign max_amt = section.settings.max_amount | default: 100000
+            assign min_cents = min_amt | times: 100
+            assign notes = false
+            if request.design_mode and section.settings.show_setup_notes
+              assign notes = true
+            endif
+            assign unit_variant = nil
+            if section.settings.allow_typed
+              for v in cf_product.variants
+                if v.price == 100
+                  assign unit_variant = v
+                  break
+                endif
+              endfor
+            endif
+            assign used_ids = ','
+            assign any_checked = false
+            assign shown_tiers = 0
+          -%}
+
+          {%- if notes -%}
+            {%- if section.settings.donation_product == blank -%}
+              <p class="cf__warn">Tip: choose the donation product in this section's settings (Donations → Donation product). Until you do, the editor shows the amounts of whichever product is being previewed ("{{ cf_product.title | escape }}").</p>
+            {%- endif -%}
+            {%- if untracked_count > 0 -%}
+              {%- if section.settings.raised_source == 'inventory' or section.settings.donors_source == 'inventory' -%}
+                <p class="cf__warn">⚠ Automatic total: {{ untracked_count }} amount(s) on the donation product do not have "Track quantity" turned on, so their donations are not counted.</p>
+              {%- endif -%}
+            {%- endif -%}
+            {%- if deny_count > 0 -%}
+              <p class="cf__warn">⚠ {{ deny_count }} amount(s) on the donation product are not set to "Continue selling when out of stock". Donors cannot choose them.</p>
+            {%- endif -%}
+            {%- if section.settings.allow_typed -%}
+              {%- if unit_variant == nil -%}
+                <p class="cf__warn">⚠ Typed amounts need a variant priced exactly 1 on the donation product. Until you add it, the typing box stays hidden.</p>
+              {%- else -%}
+                <p class="cf__warn">Typed amounts with no matching price are sent as units of 1. Settings → Checkout → Advanced preferences → Add-to-cart limit must be OFF, or at least {{ max_amt }}.</p>
+              {%- endif -%}
+            {%- endif -%}
+          {%- endif -%}
+
+          {%- form 'product', cf_product, class: 'cf__form', novalidate: 'novalidate' -%}
+            <input type="hidden" name="id" value="{{ cf_product.selected_or_first_available_variant.id }}" data-cf-id>
+            <input type="hidden" name="quantity" value="1" data-cf-qty>
+            <input type="hidden" name="return_to" value="{% if mode == 'cart' %}{{ routes.cart_url }}{% else %}/checkout{% endif %}">
+
+            <fieldset class="cf__fieldset">
+              <legend class="cf__sr">{{ section.settings.tiers_label }}</legend>
+              <div class="cf__tiers">
+                {%- for block in tier_blocks -%}
+                  {%- liquid
+                    assign amt = block.settings.amount | default: 0 | round
+                    assign amt_cents = amt | times: 100
+                    assign tier_variant = nil
+                    for v in cf_product.variants
+                      if v.price == amt_cents
+                        assign tier_variant = v
+                        break
+                      endif
+                    endfor
+                  -%}
+                  {%- if tier_variant -%}
+                    {%- liquid
+                      assign used_ids = used_ids | append: tier_variant.id | append: ','
+                      assign shown_tiers = shown_tiers | plus: 1
+                      assign is_checked = false
+                      if block.settings.featured and any_checked == false and tier_variant.available
+                        assign is_checked = true
+                        assign any_checked = true
+                      endif
+                    -%}
+                    <label class="cf__tier{% if block.settings.featured %} cf__tier--featured{% endif %}" {{ block.shopify_attributes }}>
+                      <input class="cf__radio" type="radio" name="cf_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
+                      <span class="cf__tier-body">
+                        {%- if block.settings.featured -%}<span class="cf__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
+                        <span class="cf__tier-amount">{{ tier_variant.price | money_without_trailing_zeros }}</span>
+                        {%- if block.settings.title != blank -%}<span class="cf__tier-title">{{ block.settings.title }}</span>{%- endif -%}
+                        {%- if block.settings.text != blank -%}<span class="cf__tier-text">{{ block.settings.text | strip_html }}</span>{%- endif -%}
+                      </span>
+                    </label>
+                  {%- elsif notes -%}
+                    <p class="cf__warn" {{ block.shopify_attributes }}>⚠ No variant priced {{ amt_cents | money_without_trailing_zeros }} on the donation product, so visitors do not see this amount. Add a variant with that price (Products → the donation product → Variants), or change this block's amount.</p>
+                  {%- endif -%}
+                {%- endfor -%}
+
+                {%- liquid
+                  assign other_count = 0
+                  assign sorted_variants = cf_product.variants | sort: 'price'
+                -%}
+                {%- capture other_options -%}
+                  {%- for v in sorted_variants -%}
+                    {%- if v.price > 100 and v.price >= min_cents -%}
+                      {%- assign token = ',' | append: v.id | append: ',' -%}
+                      {%- unless used_ids contains token -%}
+                        {%- assign other_count = other_count | plus: 1 -%}
+                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
+                      {%- endunless -%}
+                    {%- endif -%}
+                  {%- endfor -%}
+                {%- endcapture -%}
+
+                {%- if section.settings.allow_custom and other_count > 0 -%}
+                  <div class="cf__tier cf__tier--custom"{% unless request.design_mode %} hidden{% endunless %} data-cf-js>
+                    <label class="cf__custom-choice">
+                      <input class="cf__radio" type="radio" name="cf_amount" value="" data-cf-other-radio>
+                      <span class="cf__tier-title">{{ section.settings.custom_label }}</span>
+                    </label>
+                    <select class="cf__select" id="cf-other-{{ sid }}" aria-label="{{ section.settings.custom_label | escape }}" aria-describedby="cf-err-{{ sid }}" data-cf-select>
+                      <option value="">{{ section.settings.custom_placeholder }}</option>
+                      {{ other_options }}
+                    </select>
+                  </div>
+                {%- endif -%}
+
+                {%- if section.settings.allow_typed and unit_variant -%}
+                  <div class="cf__tier cf__tier--custom"{% unless request.design_mode %} hidden{% endunless %} data-cf-js>
+                    <label class="cf__custom-choice">
+                      <input class="cf__radio" type="radio" name="cf_amount" value="" data-cf-typed-radio>
+                      <span class="cf__tier-title">{{ section.settings.typed_label }}</span>
+                    </label>
+                    <label class="cf__custom-field" for="cf-typed-{{ sid }}">
+                      <span class="cf__cur" aria-hidden="true">{{ section.settings.currency_symbol }}</span>
+                      <input id="cf-typed-{{ sid }}" class="cf__input" type="number" inputmode="numeric" min="{{ min_amt }}" max="{{ max_amt }}" step="1"
+                        aria-label="{{ section.settings.typed_label | escape }} ({{ section.settings.currency_symbol }})"
+                        aria-describedby="cf-hint-{{ sid }} cf-err-{{ sid }}" data-cf-typed-input>
+                    </label>
+                    <span class="cf__hint" id="cf-hint-{{ sid }}">{{ section.settings.custom_hint }} {{ min_amt | times: 100 | money_without_trailing_zeros }}–{{ max_amt | times: 100 | money_without_trailing_zeros }}</span>
+                  </div>
+                {%- endif -%}
+              </div>
+            </fieldset>
+
+            {%- if notes and shown_tiers == 0 and other_count == 0 -%}
+              <p class="cf__warn">⚠ No amounts to show. The donation product needs variants priced at your donation amounts.</p>
+            {%- endif -%}
+
+            {%- for block in section.blocks -%}
+              {%- if block.type == '@app' -%}
+                <div class="cf__app" {{ block.shopify_attributes }}>{% render block %}</div>
+              {%- endif -%}
+            {%- endfor -%}
+
+            <p class="cf__error" id="cf-err-{{ sid }}" role="alert" aria-live="assertive" data-cf-error></p>
+            <button type="submit" name="add" class="cf__btn cf__submit" data-cf-submit{% unless request.design_mode %} disabled{% endunless %}>
+              {{ section.settings.tier_button_label }} <span data-cf-total></span>
+            </button>
+            <noscript><p class="cf__note">JavaScript is required to donate.</p></noscript>
+          {%- endform -%}
+        {%- endif -%}
+        {%- if section.settings.tiers_note != blank -%}<p class="cf__note">{{ section.settings.tiers_note }}</p>{%- endif -%}
+        {%- if is_simple -%}
+          {%- comment -%} The simple layout has no status panel, so the tax note and the organization line go here. {%- endcomment -%}
+          {%- if section.settings.panel_note != blank -%}<p class="cf__note">{{ section.settings.panel_note }}</p>{%- endif -%}
+          {%- if section.settings.org_line != blank -%}<p class="cf__note">{{ section.settings.org_line }}</p>{%- endif -%}
+        {%- endif -%}
+      </section>
+    </div>
+  </div>
+
+  <div class="cf__sticky">
+    <span class="cf__sticky-text"><strong>{{ raised_cents | money_without_trailing_zeros }}</strong> · {{ pct }}% {{ section.settings.of_goal_label }}</span>
+    <a class="cf__btn" href="#cf-tiers-{{ sid }}">{{ section.settings.button_label }}</a>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var root = document.getElementById('cf-{{ sid }}');
+    if (!root) return;
+
+    var bar = root.querySelector('[data-cf-bar]');
+    if (bar) {
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (e) {
+          if (e[0].isIntersecting) { bar.classList.add('is-visible'); io.disconnect(); }
+        }, { threshold: 0.2 });
+        io.observe(bar);
+      } else {
+        bar.classList.add('is-visible');
+      }
+    }
+
+    var form = root.querySelector('.cf__form');
+    if (!form) return;
+
+    var cfg = {
+      sym: {{ section.settings.currency_symbol | json }},
+      min: {{ section.settings.min_amount | default: 1 | json }},
+      max: {{ section.settings.max_amount | default: 100000 | json }},
+      mode: {{ mode | json }},
+      cartUrl: {{ routes.cart_url | default: '/cart' | json }},
+      productId: {{ cf_product.id | default: 0 | json }},
+      unitId: {% if unit_variant %}{{ unit_variant.id | json }}{% else %}null{% endif %},
+      msgEmpty: {{ section.settings.error_empty | json }},
+      msgMin: {{ section.settings.error_min | json }},
+      msgMax: {{ section.settings.error_max | json }}
+    };
+
+    var idInput = form.querySelector('[data-cf-id]');
+    var qtyInput = form.querySelector('[data-cf-qty]');
+    var btn = form.querySelector('[data-cf-submit]');
+    var err = form.querySelector('[data-cf-error]');
+    var total = form.querySelector('[data-cf-total]');
+    var otherRadio = form.querySelector('[data-cf-other-radio]');
+    var select = form.querySelector('[data-cf-select]');
+    var typedRadio = form.querySelector('[data-cf-typed-radio]');
+    var typedInput = form.querySelector('[data-cf-typed-input]');
+    var sticky = root.querySelector('.cf__sticky');
+    var i;
+
+    /* Boxes that need this script are hidden until it runs. */
+    var jsOnly = form.querySelectorAll('[data-cf-js]');
+    for (i = 0; i < jsOnly.length; i++) jsOnly[i].hidden = false;
+
+    if (sticky && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (e) {
+        sticky.style.visibility = e[0].isIntersecting ? 'hidden' : '';
+      }, { threshold: 0.05 }).observe(form);
+    }
+
+    /* price in cents -> variant id, for every amount on the page */
+    var byCents = {};
+    var priced = form.querySelectorAll('[data-cents]');
+    for (i = 0; i < priced.length; i++) {
+      if (!priced[i].disabled && priced[i].value) byCents[priced[i].getAttribute('data-cents')] = priced[i].value;
+    }
+
+    function checkedRadio() { return form.querySelector('input[name="cf_amount"]:checked'); }
+
+    function money(cents) {
+      return cfg.sym + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    /* What the donor has chosen: { id, qty, cents } or { error } */
+    function current() {
+      var r = checkedRadio();
+      if (!r) return { error: cfg.msgEmpty };
+      if (r === otherRadio) {
+        var o = select.options[select.selectedIndex];
+        if (!o || !o.value) return { error: cfg.msgEmpty, focus: select };
+        return { id: o.value, qty: 1, cents: parseInt(o.getAttribute('data-cents'), 10) };
+      }
+      if (r === typedRadio) {
+        var a = parseInt(typedInput.value, 10);
+        if (!(a > 0)) return { error: cfg.msgEmpty, focus: typedInput };
+        if (a < cfg.min) return { error: cfg.msgMin + ' ' + cfg.sym + cfg.min, focus: typedInput, cents: a * 100 };
+        if (a > cfg.max) return { error: cfg.msgMax + ' ' + cfg.sym + cfg.max.toLocaleString('en-US'), focus: typedInput, cents: a * 100 };
+        var exact = byCents[String(a * 100)];
+        if (exact) return { id: exact, qty: 1, cents: a * 100 };
+        return { id: cfg.unitId, qty: a, cents: a * 100 };
+      }
+      return { id: r.value, qty: 1, cents: parseInt(r.getAttribute('data-cents'), 10) };
+    }
+
+    function refresh() {
+      var c = current();
+      err.textContent = '';
+      if (typedInput) typedInput.setAttribute('aria-invalid', 'false');
+      total.textContent = c.cents > 0 ? '· ' + money(c.cents) : '';
+      if (c.id) {
+        var moved = String(idInput.value) !== String(c.id);
+        idInput.value = c.id;
+        qtyInput.value = c.qty;
+        /* Theme convention: announce the chosen variant, so app blocks (such as Easify) can follow it. */
+        if (moved) {
+          try { idInput.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {}
+        }
+      }
+      return c;
+    }
+
+    form.addEventListener('change', function (e) {
+      if (e.target === select && select.value) otherRadio.checked = true;
+      refresh();
+    });
+    if (typedInput) {
+      typedInput.addEventListener('input', function () { typedRadio.checked = true; refresh(); });
+    }
+
+    function b64url(s) {
+      return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    form.addEventListener('submit', function (e) {
+      var c = refresh();
+      if (c.error || !c.id) {
+        e.preventDefault();
+        err.textContent = c.error || cfg.msgEmpty;
+        if (c.focus) {
+          if (c.focus === typedInput) typedInput.setAttribute('aria-invalid', 'true');
+          c.focus.focus();
+        }
+        return;
+      }
+      if (cfg.mode !== 'permalink') return; /* normal add-to-cart form */
+
+      /* Straight to payment with only this donation: /cart/{variant}:{quantity} */
+      e.preventDefault();
+      var url = cfg.cartUrl.replace(/\/$/, '') + '/' + c.id + ':' + c.qty;
+      var props = {}, has = false;
+      try {
+        new FormData(form).forEach(function (v, k) {
+          var m = /^properties\[(.+)\]$/.exec(k);
+          if (m && typeof v === 'string' && v !== '') { props[m[1]] = v; has = true; }
+        });
+        if (has) url += '?properties=' + b64url(JSON.stringify(props));
+      } catch (x) {}
+      window.location.assign(url);
+    });
+
+    /* "Add to cart, then payment" mode: when the donor comes back to this page,
+       remove donations left in the cart by an earlier attempt, so they are not charged twice. */
+    if (cfg.mode === 'form' && window.fetch && cfg.productId) {
+      window.addEventListener('pageshow', function () {
+        var base = cfg.cartUrl.replace(/\/$/, '');
+        fetch(base + '.js', { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (cart) {
+            var updates = {}, n = 0, items = cart.items || [];
+            for (var j = 0; j < items.length; j++) {
+              if (items[j].product_id === cfg.productId) { updates[items[j].key] = 0; n++; }
+            }
+            if (!n) return;
+            return fetch(base + '/update.js', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ updates: updates })
+            });
+          })
+          .catch(function () {});
+      });
+    }
+
+    if (!checkedRadio()) {
+      var first = form.querySelector('input[name="cf_amount"][data-cents]:not([disabled])');
+      if (first) first.checked = true;
+    }
+    refresh();
+    if (btn && form.querySelector('input[name="cf_amount"]:not([disabled])')) btn.disabled = false;
+  })();
+</script>
+
+
+{% schema %}
+{
+  "name": "Crowdfunding campaign",
+  "tag": "section",
+  "class": "crowdfunding-campaign",
+  "settings": [
+    { "type": "header", "content": "Campaign" },
+    {
+      "type": "select", "id": "layout", "label": "Page layout",
+      "options": [
+        { "value": "campaign", "label": "Campaign (goal, progress bar, story, FAQ)" },
+        { "value": "simple", "label": "Simple donation (amounts only)" }
+      ],
+      "default": "campaign",
+      "info": "Simple donation hides the goal, progress bar, story, updates and FAQ — a plain Donate page with the amount choices and any app fields." },
+    { "type": "text", "id": "heading", "label": "Title (empty = page or product title)", "default": "Together We Help — Fundraiser" },
+    { "type": "text", "id": "subheading", "label": "Subtitle", "default": "Every donation brings us closer to the goal. Join us." },
+    { "type": "image_picker", "id": "image", "label": "Main image", "info": "Add alt text to the image in Files." },
+    { "type": "video_url", "id": "video", "label": "Video (YouTube/Vimeo, replaces the image)", "accept": ["youtube", "vimeo"] },
+    { "type": "text", "id": "video_title", "label": "Video title (for screen readers)", "default": "Campaign video" },
+    { "type": "text", "id": "org_line", "label": "Organization line", "default": "501(c)(3) nonprofit · EIN 00-0000000", "info": "Keep it short so the EIN stays on one line on phones. On the Simple donation layout it is shown under the donate button." },
+    { "type": "text", "id": "location", "label": "Location", "default": "United States" },
+    { "type": "richtext", "id": "story", "label": "Story (empty = page content or product description)" },
+    {
+      "type": "select", "id": "direction", "label": "Text direction",
+      "options": [
+        { "value": "rtl", "label": "Right to left (Hebrew)" },
+        { "value": "ltr", "label": "Left to right" },
+        { "value": "auto", "label": "Same as the theme" }
+      ],
+      "default": "ltr"
+    },
+
+    { "type": "header", "content": "Goal & progress" },
+    { "type": "number", "id": "goal", "label": "Goal amount", "default": 100000 },
+    {
+      "type": "select", "id": "raised_source", "label": "Amount raised comes from",
+      "options": [
+        { "value": "inventory", "label": "Automatic: online donations" },
+        { "value": "manual", "label": "Manual number only" },
+        { "value": "metafield", "label": "Product metafield fundraiser.raised (Shopify Flow)" }
+      ],
+      "default": "inventory",
+      "info": "Automatic adds up units sold × price for every amount of the donation product. Each amount needs \"Track quantity\" on, quantity 0 and \"Continue selling when out of stock\"."
+    },
+    { "type": "number", "id": "raised_manual", "label": "Offline / manual amount", "default": 0, "info": "Manual mode: the total raised. Automatic modes: added on top of online donations (cash, bank transfers)." },
+    {
+      "type": "select", "id": "donors_source", "label": "Donor count comes from",
+      "options": [
+        { "value": "inventory", "label": "Automatic: number of online donations" },
+        { "value": "manual", "label": "Manual number only" },
+        { "value": "metafield", "label": "Product metafield fundraiser.donors (Shopify Flow)" }
+      ],
+      "default": "inventory"
+    },
+    { "type": "number", "id": "donors_manual", "label": "Offline / manual donors", "default": 0, "info": "Manual mode: the donor count. Automatic modes: added on top. The count is hidden while it is 0." },
+    { "type": "text", "id": "end_date", "label": "End date (YYYY-MM-DD)" },
+    { "type": "text", "id": "reached_message", "label": "Message when goal reached", "default": "We reached our goal — thank you to all our donors!" },
+
+    { "type": "header", "content": "Donations" },
+    { "type": "product", "id": "donation_product", "label": "Donation product", "info": "Choose the donation product: one variant per amount, each priced at its amount, with no tax and no shipping. If left empty, the section uses the product of the page it is on." },
+    { "type": "checkbox", "id": "show_setup_notes", "label": "Show setup warnings in the editor", "default": true, "info": "Yellow notes that only appear here in the theme editor, never to visitors." },
+    { "type": "checkbox", "id": "allow_custom", "label": "Show the \"other amount\" list", "default": true, "info": "Lists every amount of the donation product that is not highlighted by a Donation amount block." },
+    { "type": "number", "id": "min_amount", "label": "Smallest amount to offer", "default": 10 },
+    {
+      "type": "select", "id": "checkout_mode", "label": "After clicking donate",
+      "options": [
+        { "value": "auto", "label": "Automatic (recommended)" },
+        { "value": "permalink", "label": "Straight to payment, donation only" },
+        { "value": "form", "label": "Add to cart, then payment" },
+        { "value": "cart", "label": "Add to cart and show the cart" }
+      ],
+      "default": "auto",
+      "info": "Automatic goes straight to payment with only the donation. If an app block (such as Easify) is inside this section, the donation is added to the cart first so the app's fields are saved."
+    },
+    { "type": "checkbox", "id": "allow_typed", "label": "Also allow a freely typed amount", "default": false, "info": "Needs a variant priced exactly 1. A typed amount that has no matching variant appears at checkout as a quantity, and needs Settings → Checkout → Add-to-cart limit raised." },
+    { "type": "number", "id": "max_amount", "label": "Largest typed amount", "default": 50000 },
+    { "type": "text", "id": "currency_symbol", "label": "Currency symbol", "default": "$" },
+    { "type": "text", "id": "custom_label", "label": "\"Other amount\"", "default": "Other amount" },
+    { "type": "text", "id": "custom_placeholder", "label": "Other amount list: first line", "default": "Choose an amount" },
+    { "type": "text", "id": "typed_label", "label": "\"Type an amount\"", "default": "Enter an amount" },
+    { "type": "text", "id": "custom_hint", "label": "Typed amount: range text", "default": "Amount between" },
+    { "type": "text", "id": "error_empty", "label": "Error: no amount chosen", "default": "Please choose a donation amount." },
+    { "type": "text", "id": "error_min", "label": "Error: typed amount too small", "default": "The minimum amount is" },
+    { "type": "text", "id": "error_max", "label": "Error: typed amount too large", "default": "For a larger donation please contact us. The maximum online amount is" },
+    { "type": "text", "id": "panel_note", "label": "Note under main button", "default": "Donations are tax-deductible to the extent allowed by law.", "info": "On the Simple donation layout it is shown under the donate button." },
+    { "type": "text", "id": "tiers_note", "label": "Note under amounts", "default": "A donation receipt is emailed after payment." },
+
+    { "type": "header", "content": "Labels" },
+    { "type": "text", "id": "button_label", "label": "Main button", "default": "Donate now" },
+    { "type": "text", "id": "tier_button_label", "label": "Donate button (under amounts)", "default": "Donate" },
+    { "type": "text", "id": "raised_label", "label": "\"raised of\"", "default": "raised of" },
+    { "type": "text", "id": "of_goal_label", "label": "\"of the goal\"", "default": "of the goal" },
+    { "type": "text", "id": "donors_label", "label": "\"donors\"", "default": "donors" },
+    { "type": "text", "id": "days_label", "label": "\"days left\"", "default": "days left" },
+    { "type": "text", "id": "ended_label", "label": "\"campaign ended\"", "default": "Campaign ended" },
+    { "type": "text", "id": "status_label", "label": "Status panel name (screen readers)", "default": "Campaign status" },
+    { "type": "text", "id": "nav_label", "label": "Section menu name (screen readers)", "default": "Campaign page navigation" },
+    { "type": "text", "id": "story_label", "label": "\"Story\"", "default": "Story" },
+    { "type": "text", "id": "updates_label", "label": "\"Updates\"", "default": "Updates" },
+    { "type": "text", "id": "faq_label", "label": "\"FAQ\"", "default": "FAQ" },
+    { "type": "text", "id": "tiers_label", "label": "\"Choose amount\"", "default": "Choose a donation amount" },
+    { "type": "text", "id": "featured_label", "label": "Featured badge", "default": "Most popular" },
+
+    { "type": "header", "content": "Colors" },
+    { "type": "color", "id": "accent_color", "label": "Accent", "default": "#0b7a4b", "info": "Keep 4.5:1 contrast with the button text color." },
+    { "type": "color", "id": "accent_text_color", "label": "Button text", "default": "#ffffff" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#17211c" },
+    { "type": "color", "id": "background_color", "label": "Background", "default": "#ffffff" }
+  ],
+  "blocks": [
+    { "type": "@app" },
+    {
+      "type": "tier", "name": "Donation amount", "limit": 8,
+      "settings": [
+        { "type": "number", "id": "amount", "label": "Amount", "default": 100, "info": "Must equal the price of one variant of the donation product." },
+        { "type": "text", "id": "title", "label": "Title", "default": "Food box for a family" },
+        { "type": "richtext", "id": "text", "label": "What this amount achieves", "default": "<p>Funds a weekly food box for one family.</p>" },
+        { "type": "checkbox", "id": "featured", "label": "Highlight as most popular", "default": false }
+      ]
+    },
+    {
+      "type": "update", "name": "Update",
+      "settings": [
+        { "type": "text", "id": "date", "label": "Date", "default": "Dec 1, 2026" },
+        { "type": "text", "id": "title", "label": "Title", "default": "We passed the halfway mark!" },
+        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Thank you to everyone who has donated so far.</p>" }
+      ]
+    },
+    {
+      "type": "faq", "name": "FAQ",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question", "default": "Is my donation tax-deductible?" },
+        { "type": "richtext", "id": "answer", "label": "Answer", "default": "<p>Yes. We are a tax-exempt organization under Section 501(c)(3) of the Internal Revenue Code (EIN 00-0000000). Donations are tax-deductible to the extent allowed by law. A receipt is emailed to you.</p>" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Crowdfunding campaign",
+      "blocks": [
+        { "type": "tier", "settings": { "amount": 50, "title": "Supporting member", "text": "<p>Helps cover our ongoing costs.</p>" } },
+        { "type": "tier", "settings": { "amount": 100, "title": "Food box for a family", "featured": true } },
+        { "type": "tier", "settings": { "amount": 250, "title": "A month of support", "text": "<p>Funds a full month of support for a family.</p>" } },
+        { "type": "tier", "settings": { "amount": 500, "title": "Partners in the mission", "text": "<p>Funds full support for three families.</p>" } },
+        { "type": "faq" },
+        { "type": "faq", "settings": { "question": "Can I cancel a donation?", "answer": "<p>[Update to match your organization's refund policy]</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -5,11 +5,12 @@ It shows a goal, a progress bar, a donor count, preset amounts plus an "other am
 list, campaign story, updates and FAQ. The amount raised and the donor count update
 **automatically** from the donation product's inventory — no app, no Shopify Flow required.
 
-Two language versions are included:
+Three versions are included:
 
 | Folder | Language | Layout | Preset amounts |
 | --- | --- | --- | --- |
-| [`english/`](english/) | English | left-to-right | 50 / 100 / 250 / 500 |
+| [`english/`](english/) | English, Israeli tax wording (Section 46) | left-to-right | 50 / 100 / 250 / 500 |
+| [`english-us/`](english-us/) | English, US tax wording (501(c)(3), EIN) | left-to-right | 50 / 100 / 250 / 500 |
 | [`hebrew/`](hebrew/) | Hebrew | right-to-left | 50 / 180 / 360 / 1000 |
 
 Each language folder contains:
@@ -21,6 +22,9 @@ Each language folder contains:
 - `preview-simple-desktop.png`, `preview-simple-mobile.png` — the simple donation-page layout.
 - `editor-warnings.png` — example of the yellow setup notes shown only in the theme editor.
 
+`english-us/` also has `general-donation-product-import.csv`, a second product for the general
+donation page, and its `SETUP.txt` covers the US tax wording, the general donation page and Easify.
+
 The section has two layouts, chosen with **Page layout** in its settings: **Campaign**
 (goal + progress bar + story + FAQ) and **Simple donation** (just the amount choices and
 any app fields — a plain Donate page). See "General (simple) donation page" below.
@@ -28,6 +32,10 @@ any app fields — a plain Donate page). See "General (simple) donation page" be
 **[`MANUAL.md`](MANUAL.md)** is the full operations manual: Israeli legal requirements
 (accessibility, privacy, anti-spam, tax receipts, amuta law, payments), the complete
 execution runbook, accessibility/security checklists, and how the automatic total works.
+Its legal section covers Israel only; the US notes are in [`english-us/SETUP.txt`](english-us/SETUP.txt).
+
+**[`EASIFY.md`](EASIFY.md)** covers the Easify Product Options app: what it offers, how to add
+its fields to either page, and what to test.
 
 ---
 
@@ -122,6 +130,16 @@ To build one:
 3. **Easify fields:** in the section, **Add block → Apps → Easify**. Build the Easify option set
    on that product with **information-only** fields (dedication name, "in memory of", a message,
    ID number for the receipt, an "anonymous" checkbox, a fund/designation dropdown).
+
+Easify also needs its app embed switched on and saved (**Customize → App embeds → Easify Product
+Options**), and its fields reach order emails only after you add Easify's snippet. Steps, plans and
+a test checklist are in [`EASIFY.md`](EASIFY.md).
+
+> **Running both pages at once.** A product can use only one theme template, and a general page
+> built on the campaign product adds its gifts to the campaign total. To have a campaign page and
+> a general donation page live together, give the general page its own product:
+> `english-us/general-donation-product-import.csv` creates "General Donation" at
+> `/products/donate` (steps 21–26 in [`english-us/SETUP.txt`](english-us/SETUP.txt)).
 
 **Keep the amount on the product's fixed-price variants, not on Easify.** The variants give one
 clean line item and a clean receipt; Easify only adds the extra fields. Shopify can't charge a
