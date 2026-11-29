@@ -1,21 +1,31 @@
 {%- comment -%}
   Donation page — Shopify Online Store 2.0 section
-  A plain "Donate" page: a title, the donation amounts, an "other amount" list and
-  a donate button. It has no goal, progress bar or campaign content; for those use
-  crowdfunding-campaign.liquid. The two sections are independent of each other.
+  A plain "Donate" page: a title, a picture or video, a description, the donation
+  amounts, an "other amount" list and a donate button. It has no goal, progress bar
+  or campaign content; for those use crowdfunding-campaign.liquid. The two sections
+  are independent of each other.
 
   Install: Online Store → Themes → ⋯ → Edit code → Sections → Add a new section
            named "donation-page", paste this file, Save.
   Use:     put it on a PRODUCT template assigned to the donation product
            (Customize → Products → Create template → Add section).
 
-  Donation product: ONE product (for example "תרומה כללית") with ONE VARIANT PER
-  AMOUNT, each variant priced at its amount (50, 180, 360 …). Tax off, not a physical
-  product. A donation is 1 unit of the chosen variant, so checkout shows a single
-  item at its real price.
-    • "Donation amount" blocks highlight amounts: each block's amount must equal
-      the price of one variant.
-    • Every other variant appears in the "other amount" list.
+  What the page shows comes from the PRODUCT it is on, so every donation product
+  gets its own page from the same template:
+    • Title         the product's title
+    • Picture/clip  the product's first media item: a picture, or a YouTube/Vimeo
+                    video added to the product with "Add from URL"
+    • Description   the product's description
+    • Amounts       the product's variants: ONE VARIANT PER AMOUNT, each priced at
+                    its amount (50, 180, 360 …). The first few are the amount
+                    buttons, the rest are in the "other amount" list. A variant
+                    whose name is not just its amount shows that name as a label.
+  The section settings can replace the title, picture, video and description on
+  every product that uses the template. Tax off, not a physical product. A donation
+  is 1 unit of the chosen variant, so checkout shows a single item at its real price.
+
+  Instead of the product's first amounts, the buttons can come from "Donation
+  amount" blocks, each with a title and a text (setting "Amount buttons come from").
   Where "Track quantity" is on for a variant, also tick "Continue selling when out
   of stock", or donors cannot choose that amount.
   Optional free typing: add a variant priced exactly 1 and tick "Also allow a
@@ -43,6 +53,18 @@
   assign tier_blocks = section.blocks | where: 'type', 'tier'
   assign sid = section.id
 
+  assign from_blocks = false
+  if section.settings.amount_source == 'blocks'
+    assign from_blocks = true
+  endif
+  assign layout = section.settings.amount_layout | default: 'auto'
+  if layout == 'auto'
+    assign layout = 'grid'
+    if from_blocks
+      assign layout = 'list'
+    endif
+  endif
+
   assign has_app_block = false
   for block in section.blocks
     if block.type == '@app'
@@ -56,6 +78,49 @@
     else
       assign mode = 'permalink'
     endif
+  endif
+
+  assign use_own = false
+  if section.settings.use_product_content and dn_product != blank
+    assign use_own = true
+  endif
+
+  assign media_kind = ''
+  assign media_host = ''
+  assign media_id = ''
+  assign media_image = nil
+  assign media_file = nil
+  assign media_alt = section.settings.heading | default: dn_product.title
+  if section.settings.video != blank
+    assign media_kind = 'embed'
+    assign media_host = section.settings.video.type
+    assign media_id = section.settings.video.id
+  elsif section.settings.image != blank
+    assign media_kind = 'image'
+    assign media_image = section.settings.image
+    assign media_alt = section.settings.image.alt
+  elsif use_own and dn_product.featured_media != blank
+    assign own_media = dn_product.featured_media
+    if own_media.alt != blank
+      assign media_alt = own_media.alt
+    endif
+    case own_media.media_type
+      when 'external_video'
+        assign media_kind = 'embed'
+        assign media_host = own_media.host
+        assign media_id = own_media.external_id
+      when 'video'
+        assign media_kind = 'file'
+        assign media_file = own_media
+      else
+        assign media_kind = 'image'
+        assign media_image = own_media.preview_image
+    endcase
+  endif
+
+  assign dn_desc = section.settings.description
+  if dn_desc == blank and use_own
+    assign dn_desc = dn_product.description
   endif
 -%}
 
@@ -79,6 +144,13 @@
   #dn-{{ sid }} .dn__sub { color: var(--dn-muted); font-size: 1.1em; margin: 0; }
   #dn-{{ sid }} .dn__media { margin: 0 auto 24px; max-width: 600px; }
   #dn-{{ sid }} .dn__media img { width: 100%; height: auto; border-radius: 14px; display: block; }
+  #dn-{{ sid }} .dn__media--embed { aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
+  #dn-{{ sid }} .dn__media--embed iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #dn-{{ sid }} .dn__media--file video { width: 100%; height: auto; border-radius: 14px; display: block; }
+  #dn-{{ sid }} .dn__desc { margin: 0 0 28px; line-height: 1.75; font-size: 1.05em; }
+  #dn-{{ sid }} .dn__desc > :first-child { margin-top: 0; }
+  #dn-{{ sid }} .dn__desc > :last-child { margin-bottom: 0; }
+  #dn-{{ sid }} .dn__desc img { max-width: 100%; height: auto; border-radius: 10px; }
   #dn-{{ sid }} .dn__body { margin-top: 8px; }
   #dn-{{ sid }} .dn__h2 { font-size: 1.5em; margin: 0 0 16px; text-align: center; }
 
@@ -124,6 +196,19 @@
   #dn-{{ sid }} .dn__select { display: block; width: 100%; margin: 12px 0 0; padding: 12px 14px; height: auto; min-height: 0; font: inherit; font-size: 1.15em; font-weight: 700; color: inherit; background-color: var(--dn-bg); border: 1px solid color-mix(in srgb, var(--dn-text) 45%, transparent); border-radius: 10px; box-shadow: none; appearance: auto; -webkit-appearance: menulist; }
   #dn-{{ sid }} .dn__select:focus-visible { outline: 3px solid var(--dn-text); outline-offset: 2px; }
   #dn-{{ sid }} .dn__tier:has(.dn__radio:disabled) { opacity: .55; }
+
+  /* Grid layout: two amount buttons per row; an odd last one, and the boxes below, take the full row. */
+  #dn-{{ sid }} .dn__tiers--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #dn-{{ sid }} .dn__tiers--grid label.dn__tier { align-items: center; justify-content: center; gap: 10px; padding: 16px 10px; }
+  #dn-{{ sid }} .dn__tiers--grid label.dn__tier:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+  #dn-{{ sid }} .dn__tiers--grid .dn__tier-body { flex: 0 1 auto; }
+  #dn-{{ sid }} .dn__tiers--grid .dn__tier-amount { font-size: clamp(1.2em, 5.4vw, 1.6em); }
+  #dn-{{ sid }} .dn__tiers--grid .dn__tier-title { overflow-wrap: anywhere; }
+  #dn-{{ sid }} .dn__tiers--grid .dn__radio { margin: 0; }
+  #dn-{{ sid }} .dn__tiers--grid .dn__tier--custom, #dn-{{ sid }} .dn__tiers--grid .dn__warn { grid-column: 1 / -1; }
+  @media (max-width: 359px) {
+    #dn-{{ sid }} .dn__tiers--grid { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
 
 <div id="dn-{{ sid }}"{% if section.settings.direction != 'auto' %} dir="{{ section.settings.direction }}"{% endif %}>
@@ -133,9 +218,22 @@
       {%- if section.settings.subheading != blank -%}<p class="dn__sub">{{ section.settings.subheading }}</p>{%- endif -%}
     </header>
 
-    {%- if section.settings.image != blank -%}
-      <div class="dn__media">{{ section.settings.image | image_url: width: 1200 | image_tag: loading: 'eager', sizes: '(min-width: 640px) 600px, 100vw', alt: section.settings.image.alt }}</div>
-    {%- endif -%}
+    {%- case media_kind -%}
+      {%- when 'embed' -%}
+        <div class="dn__media dn__media--embed">
+          {%- if media_host == 'youtube' -%}
+            <iframe src="https://www.youtube-nocookie.com/embed/{{ media_id }}?rel=0" title="{{ media_alt | escape }}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          {%- else -%}
+            <iframe src="https://player.vimeo.com/video/{{ media_id }}?dnt=1" title="{{ media_alt | escape }}" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>
+          {%- endif -%}
+        </div>
+      {%- when 'file' -%}
+        <div class="dn__media dn__media--file">{{ media_file | video_tag: controls: true, image_size: '1200x' }}</div>
+      {%- when 'image' -%}
+        <div class="dn__media">{{ media_image | image_url: width: 1200 | image_tag: loading: 'eager', sizes: '(min-width: 640px) 600px, 100vw', alt: media_alt }}</div>
+    {%- endcase -%}
+
+    {%- if dn_desc != blank -%}<div class="dn__desc rte">{{ dn_desc }}</div>{%- endif -%}
 
     <div class="dn__body">
       <section aria-labelledby="dn-amounts-{{ sid }}">
@@ -164,11 +262,25 @@
             assign used_ids = ','
             assign any_checked = false
             assign shown_tiers = 0
+            assign n_buttons = section.settings.amount_buttons | default: 4
+            assign popular_pos = section.settings.popular_position | default: 0
+            assign sym = section.settings.currency_symbol
+            assign pre_id = ''
+            if dn_product.selected_variant
+              assign pre_id = dn_product.selected_variant.id
+            endif
           -%}
 
           {%- if notes -%}
             {%- if section.settings.donation_product == blank -%}
-              <p class="dn__warn">Tip: choose the donation product in this section's settings (Donations → Donation product). Until you do, the editor shows the amounts of whichever product is being previewed ("{{ dn_product.title | escape }}").</p>
+              <p class="dn__warn">This page shows the product it is opened on. The editor is previewing "{{ dn_product.title | escape }}"; to see another product's page, change the preview product in the editor. To tie this template to one product only, choose it in Donations → Donation product.</p>
+            {%- endif -%}
+            {%- if from_blocks -%}
+              {%- if tier_blocks.size == 0 -%}
+                <p class="dn__warn">⚠ "Amount buttons come from" is set to the Donation amount blocks, but there are none. Add one (Add block → Donation amount), or set it to the product.</p>
+              {%- endif -%}
+            {%- elsif tier_blocks.size > 0 -%}
+              <p class="dn__warn">The Donation amount blocks are not used here: "Amount buttons come from" is set to the product, so the buttons are the product's first {{ n_buttons }} amounts.</p>
             {%- endif -%}
             {%- if deny_count > 0 -%}
               <p class="dn__warn">⚠ {{ deny_count }} amount(s) on the donation product are not set to "Continue selling when out of stock". Donors cannot choose them.</p>
@@ -189,45 +301,88 @@
 
             <fieldset class="dn__fieldset">
               <legend class="dn__sr">{{ section.settings.amounts_label }}</legend>
-              <div class="dn__tiers">
-                {%- for block in tier_blocks -%}
-                  {%- liquid
-                    assign amt = block.settings.amount | default: 0 | round
-                    assign amt_cents = amt | times: 100
-                    assign tier_variant = nil
-                    for v in dn_product.variants
-                      if v.price == amt_cents
-                        assign tier_variant = v
-                        break
-                      endif
-                    endfor
-                  -%}
-                  {%- if tier_variant -%}
+              <div class="dn__tiers{% if layout == 'grid' %} dn__tiers--grid{% endif %}">
+                {%- if from_blocks -%}
+                  {%- for block in tier_blocks -%}
                     {%- liquid
-                      assign used_ids = used_ids | append: tier_variant.id | append: ','
-                      assign shown_tiers = shown_tiers | plus: 1
-                      assign is_checked = false
-                      if block.settings.featured and any_checked == false and tier_variant.available
-                        assign is_checked = true
-                        assign any_checked = true
-                      endif
+                      assign amt = block.settings.amount | default: 0 | round
+                      assign amt_cents = amt | times: 100
+                      assign tier_variant = nil
+                      for v in dn_product.variants
+                        if v.price == amt_cents
+                          assign tier_variant = v
+                          break
+                        endif
+                      endfor
                     -%}
-                    <label class="dn__tier{% if block.settings.featured %} dn__tier--featured{% endif %}" {{ block.shopify_attributes }}>
-                      <input class="dn__radio" type="radio" name="dn_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
-                      <span class="dn__tier-body">
-                        {%- if block.settings.featured -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
-                        <span class="dn__tier-amount">{{ tier_variant.price | money_without_trailing_zeros }}</span>
-                        {%- if block.settings.title != blank -%}<span class="dn__tier-title">{{ block.settings.title }}</span>{%- endif -%}
-                        {%- if block.settings.text != blank -%}<span class="dn__tier-text">{{ block.settings.text | strip_html }}</span>{%- endif -%}
-                      </span>
-                    </label>
-                  {%- elsif notes -%}
-                    <p class="dn__warn" {{ block.shopify_attributes }}>⚠ No variant priced {{ amt_cents | money_without_trailing_zeros }} on the donation product, so visitors do not see this amount. Add a variant with that price (Products → the donation product → Variants), or change this block's amount.</p>
-                  {%- endif -%}
-                {%- endfor -%}
+                    {%- if tier_variant -%}
+                      {%- liquid
+                        assign used_ids = used_ids | append: tier_variant.id | append: ','
+                        assign shown_tiers = shown_tiers | plus: 1
+                        assign is_checked = false
+                        if pre_id != blank
+                          if tier_variant.id == pre_id and tier_variant.available
+                            assign is_checked = true
+                          endif
+                        elsif block.settings.featured and any_checked == false and tier_variant.available
+                          assign is_checked = true
+                          assign any_checked = true
+                        endif
+                      -%}
+                      <label class="dn__tier{% if block.settings.featured %} dn__tier--featured{% endif %}" {{ block.shopify_attributes }}>
+                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
+                        <span class="dn__tier-body">
+                          {%- if block.settings.featured -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
+                          <span class="dn__tier-amount">{{ tier_variant.price | money_without_trailing_zeros }}</span>
+                          {%- if block.settings.title != blank -%}<span class="dn__tier-title">{{ block.settings.title }}</span>{%- endif -%}
+                          {%- if block.settings.text != blank -%}<span class="dn__tier-text">{{ block.settings.text | strip_html }}</span>{%- endif -%}
+                        </span>
+                      </label>
+                    {%- elsif notes -%}
+                      <p class="dn__warn" {{ block.shopify_attributes }}>⚠ No variant priced {{ amt_cents | money_without_trailing_zeros }} on the donation product, so visitors do not see this amount. Add a variant with that price (Products → the donation product → Variants), or change this block's amount.</p>
+                    {%- endif -%}
+                  {%- endfor -%}
+                {%- else -%}
+                  {%- for v in dn_product.variants -%}
+                    {%- if shown_tiers >= n_buttons -%}{%- break -%}{%- endif -%}
+                    {%- if v.price > 100 and v.price >= min_cents -%}
+                      {%- liquid
+                        assign used_ids = used_ids | append: v.id | append: ','
+                        assign shown_tiers = shown_tiers | plus: 1
+                        assign is_popular = false
+                        if shown_tiers == popular_pos
+                          assign is_popular = true
+                        endif
+                        assign is_checked = false
+                        if pre_id != blank
+                          if v.id == pre_id and v.available
+                            assign is_checked = true
+                          endif
+                        elsif is_popular and v.available
+                          assign is_checked = true
+                        endif
+                        assign v_amount = v.price | divided_by: 100 | append: ''
+                        assign v_plain = v.title | remove: sym | remove: ',' | remove: ' ' | remove: '.00'
+                        assign v_label = ''
+                        if v_plain != v_amount and v.title != 'Default Title'
+                          assign v_label = v.title
+                        endif
+                      -%}
+                      <label class="dn__tier{% if is_popular %} dn__tier--featured{% endif %}">
+                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ v.id }}" data-cents="{{ v.price }}"{% if is_checked %} checked{% endif %}{% unless v.available %} disabled{% endunless %}>
+                        <span class="dn__tier-body">
+                          {%- if is_popular and section.settings.featured_label != blank -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
+                          <span class="dn__tier-amount">{{ v.price | money_without_trailing_zeros }}</span>
+                          {%- if v_label != blank -%}<span class="dn__tier-title">{{ v_label | escape }}</span>{%- endif -%}
+                        </span>
+                      </label>
+                    {%- endif -%}
+                  {%- endfor -%}
+                {%- endif -%}
 
                 {%- liquid
                   assign other_count = 0
+                  assign pre_in_list = false
                   assign sorted_variants = dn_product.variants | sort: 'price'
                 -%}
                 {%- capture other_options -%}
@@ -235,8 +390,15 @@
                     {%- if v.price > 100 and v.price >= min_cents -%}
                       {%- assign token = ',' | append: v.id | append: ',' -%}
                       {%- unless used_ids contains token -%}
-                        {%- assign other_count = other_count | plus: 1 -%}
-                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
+                        {%- liquid
+                          assign other_count = other_count | plus: 1
+                          assign opt_selected = false
+                          if v.id == pre_id and v.available
+                            assign opt_selected = true
+                            assign pre_in_list = true
+                          endif
+                        -%}
+                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% if opt_selected %} selected{% endif %}{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
                       {%- endunless -%}
                     {%- endif -%}
                   {%- endfor -%}
@@ -245,7 +407,7 @@
                 {%- if section.settings.allow_custom and other_count > 0 -%}
                   <div class="dn__tier dn__tier--custom"{% unless request.design_mode %} hidden{% endunless %} data-dn-js>
                     <label class="dn__custom-choice">
-                      <input class="dn__radio" type="radio" name="dn_amount" value="" data-dn-other-radio>
+                      <input class="dn__radio" type="radio" name="dn_amount" value="" data-dn-other-radio{% if pre_in_list %} checked{% endif %}>
                       <span class="dn__tier-title">{{ section.settings.custom_label }}</span>
                     </label>
                     <select class="dn__select" id="dn-other-{{ sid }}" aria-label="{{ section.settings.custom_label | escape }}" aria-describedby="dn-err-{{ sid }}" data-dn-select>
@@ -464,9 +626,12 @@
   "class": "donation-page",
   "settings": [
     { "type": "header", "content": "Page" },
-    { "type": "text", "id": "heading", "label": "Title (empty = page or product title)", "default": "עוזרים יחד — תרומה" },
-    { "type": "text", "id": "subheading", "label": "Subtitle", "default": "התרומה שלכם עוזרת למשפחות במשבר. תודה." },
-    { "type": "image_picker", "id": "image", "label": "Image (optional)", "info": "Add alt text to the image in Files." },
+    { "type": "text", "id": "heading", "label": "Title", "info": "Leave empty to use the product's title." },
+    { "type": "text", "id": "subheading", "label": "Subtitle" },
+    { "type": "checkbox", "id": "use_product_content", "label": "Use the product's own picture or video, and description", "default": true, "info": "Shows the product's first media item (a picture, or a YouTube/Vimeo video added with \"Add from URL\") and its Description, so each product has its own. Anything you fill in below replaces it on every product that uses this template." },
+    { "type": "image_picker", "id": "image", "label": "Picture", "info": "Add alt text to the image in Files." },
+    { "type": "video_url", "id": "video", "label": "Video (YouTube or Vimeo link, replaces the picture)", "accept": ["youtube", "vimeo"] },
+    { "type": "richtext", "id": "description", "label": "Description" },
     {
       "type": "select", "id": "direction", "label": "Text direction",
       "options": [
@@ -478,9 +643,30 @@
     },
 
     { "type": "header", "content": "Donations" },
-    { "type": "product", "id": "donation_product", "label": "Donation product", "info": "Choose the donation product: one variant per amount, each priced at its amount, with no tax and no shipping. If left empty, the section uses the product of the page it is on." },
+    { "type": "product", "id": "donation_product", "label": "Donation product", "info": "Leave empty to use the product of the page the section is on: that lets several donation products share this template. One variant per amount, each priced at its amount, with no tax and no shipping." },
     { "type": "checkbox", "id": "show_setup_notes", "label": "Show setup warnings in the editor", "default": true, "info": "Yellow notes that only appear here in the theme editor, never to visitors." },
-    { "type": "checkbox", "id": "allow_custom", "label": "Show the \"other amount\" list", "default": true, "info": "Lists every amount of the donation product that is not highlighted by a Donation amount block." },
+    {
+      "type": "select", "id": "amount_source", "label": "Amount buttons come from",
+      "options": [
+        { "value": "product", "label": "The product: its first amounts" },
+        { "value": "blocks", "label": "Donation amount blocks (title and text)" }
+      ],
+      "default": "product",
+      "info": "The product: change, add or reorder the amounts on the product itself, so each product has its own. Blocks: the same amounts, each with a title and a text, on every product that uses this template."
+    },
+    { "type": "range", "id": "amount_buttons", "label": "Number of amount buttons", "min": 1, "max": 12, "step": 1, "default": 4, "info": "When the buttons come from the product: its first amounts, in the order they have on the product. The rest go to the \"other amount\" list." },
+    { "type": "range", "id": "popular_position", "label": "Most popular button", "min": 0, "max": 12, "step": 1, "default": 2, "info": "When the buttons come from the product: the button that is chosen when the page opens and carries the badge. 0 = none." },
+    {
+      "type": "select", "id": "amount_layout", "label": "Button layout",
+      "options": [
+        { "value": "auto", "label": "Automatic" },
+        { "value": "grid", "label": "Two per row" },
+        { "value": "list", "label": "One per row" }
+      ],
+      "default": "auto",
+      "info": "Automatic: two per row for the product's amounts, one per row for Donation amount blocks."
+    },
+    { "type": "checkbox", "id": "allow_custom", "label": "Show the \"other amount\" list", "default": true, "info": "Lists every amount of the donation product that is not shown as a button." },
     { "type": "number", "id": "min_amount", "label": "Smallest amount to offer", "default": 10 },
     {
       "type": "select", "id": "checkout_mode", "label": "After clicking donate",
@@ -497,15 +683,13 @@
     { "type": "number", "id": "max_amount", "label": "Largest typed amount", "default": 50000 },
     { "type": "text", "id": "currency_symbol", "label": "Currency symbol", "default": "₪", "info": "Used on the donate button and the typed-amount box. The amounts themselves follow the store's currency format." },
 
-    { "type": "header", "content": "Notes under the donate button" },
-    { "type": "text", "id": "receipt_note", "label": "Receipt note", "default": "קבלה לתרומה נשלחת במייל לאחר התשלום." },
-    { "type": "text", "id": "tax_note", "label": "Tax note", "default": "התרומות מוכרות לצורכי מס לפי סעיף 46.", "info": "Keep it only while your section 46 approval is valid." },
-    { "type": "text", "id": "org_line", "label": "Organization line", "default": "ע״ר 58-000000-0", "info": "Keep it short so the number stays on one line on phones." },
-
-    { "type": "header", "content": "Labels" },
+    { "type": "header", "content": "Texts" },
+    { "type": "text", "id": "receipt_note", "label": "Note under the donate button: receipt", "default": "קבלה לתרומה נשלחת במייל לאחר התשלום." },
+    { "type": "text", "id": "tax_note", "label": "Note under the donate button: tax", "default": "התרומות מוכרות לצורכי מס לפי סעיף 46.", "info": "Keep it only while your section 46 approval is valid." },
+    { "type": "text", "id": "org_line", "label": "Note under the donate button: organization", "default": "ע״ר 58-000000-0", "info": "Keep it short so the number stays on one line on phones." },
     { "type": "text", "id": "amounts_label", "label": "Heading above the amounts", "default": "בחרו סכום תרומה" },
     { "type": "text", "id": "button_label", "label": "Donate button", "default": "לתרום" },
-    { "type": "text", "id": "featured_label", "label": "Featured badge", "default": "הכי פופולרי" },
+    { "type": "text", "id": "featured_label", "label": "Most popular badge", "default": "הכי פופולרי", "info": "Leave empty for no badge." },
     { "type": "text", "id": "custom_label", "label": "\"Other amount\"", "default": "סכום אחר" },
     { "type": "text", "id": "custom_placeholder", "label": "Other amount list: first line", "default": "בחרו סכום" },
     { "type": "text", "id": "typed_label", "label": "\"Type an amount\"", "default": "הקלידו סכום" },
@@ -523,9 +707,9 @@
   "blocks": [
     { "type": "@app" },
     {
-      "type": "tier", "name": "Donation amount", "limit": 8,
+      "type": "tier", "name": "Donation amount", "limit": 12,
       "settings": [
-        { "type": "number", "id": "amount", "label": "Amount", "default": 100, "info": "Must equal the price of one variant of the donation product." },
+        { "type": "number", "id": "amount", "label": "Amount", "default": 100, "info": "Must equal the price of one variant of the donation product. Used when \"Amount buttons come from\" is set to the Donation amount blocks." },
         { "type": "text", "id": "title", "label": "Title", "default": "סל מזון למשפחה" },
         { "type": "richtext", "id": "text", "label": "What this amount achieves", "default": "<p>מממן סל מזון שבועי למשפחה אחת.</p>" },
         { "type": "checkbox", "id": "featured", "label": "Highlight as most popular", "default": false }
@@ -533,15 +717,7 @@
     }
   ],
   "presets": [
-    {
-      "name": "Donation page",
-      "blocks": [
-        { "type": "tier", "settings": { "amount": 50, "title": "חבר/ה תומך/ת", "text": "<p>עוזר לנו לכסות עלויות שוטפות.</p>" } },
-        { "type": "tier", "settings": { "amount": 180, "title": "סל מזון למשפחה", "featured": true } },
-        { "type": "tier", "settings": { "amount": 360, "title": "חודש של סיוע", "text": "<p>מממן חודש שלם של סיוע למשפחה.</p>" } },
-        { "type": "tier", "settings": { "amount": 1000, "title": "שותפים לדרך", "text": "<p>מממן ליווי מלא לשלוש משפחות.</p>" } }
-      ]
-    }
+    { "name": "Donation page" }
   ]
 }
 {% endschema %}

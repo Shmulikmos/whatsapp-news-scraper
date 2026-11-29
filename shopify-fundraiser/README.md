@@ -40,17 +40,31 @@ its fields to either page, and what to test.
 ## Standalone donation page
 
 [`donation-page/`](donation-page/) holds a separate section, `donation-page.liquid`, for a plain
-Donate page: a title, the amounts, an "other amount" list and a donate button. It contains none of
-the campaign code and can be installed on its own or next to the campaign section.
+Donate page: a title, a picture or YouTube clip, a description, the amounts, an "other amount" list
+and a donate button. It contains none of the campaign code and can be installed on its own or next
+to the campaign section. The two language versions are for two separate stores.
 
-| Folder | Language | Wording | Preset amounts |
+| Folder | Language | Wording | First four amounts (the buttons) |
 | --- | --- | --- | --- |
 | [`donation-page/english/`](donation-page/english/) | English, left-to-right | United States: 501(c)(3), EIN, $ | 50 / 100 / 250 / 500 |
 | [`donation-page/hebrew/`](donation-page/hebrew/) | Hebrew, right-to-left | Israel: section 46, ע״ר, ₪ | 50 / 180 / 360 / 1000 |
 
-Each folder has the section, `general-donation-product-import.csv` (the page's own product, at
-`/products/donate`), `SETUP.txt` and previews. The page looks the same as the campaign section's
-**Simple donation** layout, and adds the tax note and the organization line under the donate button.
+Each folder has the section, `general-donation-product-import.csv` (a donation product at
+`/products/donate`), `SETUP.txt` and previews.
+
+The page is driven by the product it is opened on, so one template serves any number of donation
+products and each is edited in Shopify admin:
+
+- **Title**: the product's title.
+- **Picture or clip**: the product's first media item, a picture or a YouTube/Vimeo video.
+- **Description**: the product's description.
+- **Amounts**: the product's variants. The first four are the buttons and the rest go to the
+  "other amount" list. A variant whose name is not just its amount shows that name under it.
+
+The section settings can replace the title, picture, video and description on every product. The
+buttons can instead come from "Donation amount" blocks with a title and a text, which gives the
+same look as the campaign section's **Simple donation** layout. The tax note and the organization
+line are shown under the donate button.
 
 ---
 
