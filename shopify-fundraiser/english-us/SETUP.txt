@@ -110,6 +110,8 @@ CAMPAIGN PAGE SETUP
       Share yourstore.com/products/campaign
 
 GENERAL DONATION PAGE (no goal, no progress bar)
+  This page also exists as a section of its own, without the campaign code: see
+  the donation-page folder. Use that one or the steps below, not both.
   A standing "Donate" page made from the same section, already installed in
   step 6. It gets its own product. A product can use only one page template, so
   this lets both pages be live at once, and it keeps general gifts out of the

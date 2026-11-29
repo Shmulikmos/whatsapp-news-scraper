@@ -1,7 +1,8 @@
 # Easify fields on the donation pages
 
 How the [Easify Product Options](https://apps.shopify.com/easify-product-options) app fits the
-`crowdfunding-campaign` section, on the campaign page and on the general donation page.
+two sections here: `crowdfunding-campaign` (the campaign page) and `donation-page` (the standalone
+donation page). Both take app blocks the same way.
 
 The facts about Easify below come from its own documentation and App Store listing, read on
 29 November 2026. The section's side was tested with a stand-in field. **The real app has not
@@ -59,11 +60,12 @@ Use Easify for information fields only. The amount stays on the donation product
 - Tested in a simulated store with a stand-in text field: the typed value arrives with the
   donation as a property of the item, at quantity 1 and the chosen amount. An earlier unpaid
   donation of the same product left in the cart is removed first.
-- In `english-us/` only, the donate button carries the standard name `add`, and the hidden
-  variant field fires a `change` event when the donor picks another amount. Shopify themes do
-  both, so that apps can find the button and follow the chosen variant. Easify's guides for
-  page builders say its options do not load on a page that has no Add to Cart button. These
-  two changes are not in `english/` and `hebrew/` yet.
+- In `donation-page/` (both languages) and in `english-us/`, the donate button carries the
+  standard name `add`, and the hidden variant field fires a `change` event when the donor picks
+  another amount. Shopify themes do both, so that apps can find the button and follow the
+  chosen variant. Easify's guides for page builders say its options do not load on a page that
+  has no Add to Cart button. These two changes are not in the crowdfunding sections in
+  `english/` and `hebrew/` yet.
 
 ## Test before launch
 

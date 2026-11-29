@@ -1,0 +1,547 @@
+{%- comment -%}
+  Donation page — Shopify Online Store 2.0 section
+  A plain "Donate" page: a title, the donation amounts, an "other amount" list and
+  a donate button. It has no goal, progress bar or campaign content; for those use
+  crowdfunding-campaign.liquid. The two sections are independent of each other.
+
+  Install: Online Store → Themes → ⋯ → Edit code → Sections → Add a new section
+           named "donation-page", paste this file, Save.
+  Use:     put it on a PRODUCT template assigned to the donation product
+           (Customize → Products → Create template → Add section).
+
+  Donation product: ONE product (for example "תרומה כללית") with ONE VARIANT PER
+  AMOUNT, each variant priced at its amount (50, 180, 360 …). Tax off, not a physical
+  product. A donation is 1 unit of the chosen variant, so checkout shows a single
+  item at its real price.
+    • "Donation amount" blocks highlight amounts: each block's amount must equal
+      the price of one variant.
+    • Every other variant appears in the "other amount" list.
+  Where "Track quantity" is on for a variant, also tick "Continue selling when out
+  of stock", or donors cannot choose that amount.
+  Optional free typing: add a variant priced exactly 1 and tick "Also allow a
+  freely typed amount". A typed amount with no matching variant is sent as that
+  many 1-units, which needs Settings → Checkout → Add-to-cart limit raised.
+  Apps (Easify …): add the app's block inside this section; its fields render
+  inside the donation form, above the donate button.
+{%- endcomment -%}
+
+{%- liquid
+  assign dn_product = section.settings.donation_product
+  if dn_product == blank and product != blank
+    assign dn_product = product
+  endif
+
+  assign deny_count = 0
+  if dn_product != blank
+    for v in dn_product.variants
+      if v.inventory_management != blank and v.inventory_policy != 'continue'
+        assign deny_count = deny_count | plus: 1
+      endif
+    endfor
+  endif
+
+  assign tier_blocks = section.blocks | where: 'type', 'tier'
+  assign sid = section.id
+
+  assign has_app_block = false
+  for block in section.blocks
+    if block.type == '@app'
+      assign has_app_block = true
+    endif
+  endfor
+  assign mode = section.settings.checkout_mode | default: 'auto'
+  if mode == 'auto'
+    if has_app_block
+      assign mode = 'form'
+    else
+      assign mode = 'permalink'
+    endif
+  endif
+-%}
+
+<style>
+  #dn-{{ sid }} {
+    --dn-accent: {{ section.settings.accent_color }};
+    --dn-accent-ink: {{ section.settings.accent_text_color }};
+    --dn-text: {{ section.settings.text_color }};
+    --dn-muted: color-mix(in srgb, var(--dn-text) 68%, transparent);
+    --dn-bg: {{ section.settings.background_color }};
+    --dn-line: color-mix(in srgb, var(--dn-text) 14%, transparent);
+    background: var(--dn-bg); color: var(--dn-text);
+    padding-block: 40px 64px; line-height: 1.55; text-align: start;
+  }
+  #dn-{{ sid }} :is(h1, h2, h3) { color: inherit; }
+  #dn-{{ sid }} label { margin: 0; font-size: inherit; text-transform: none; letter-spacing: inherit; }
+  #dn-{{ sid }} *, #dn-{{ sid }} *::before, #dn-{{ sid }} *::after { box-sizing: border-box; }
+  #dn-{{ sid }} .dn { max-width: 640px; margin-inline: auto; padding-inline: 20px; }
+  #dn-{{ sid }} .dn__head { text-align: center; max-width: 760px; margin: 0 auto 28px; }
+  #dn-{{ sid }} .dn__title { font-size: clamp(1.8em, 4.2vw, 2.8em); line-height: 1.15; margin: 0 0 10px; }
+  #dn-{{ sid }} .dn__sub { color: var(--dn-muted); font-size: 1.1em; margin: 0; }
+  #dn-{{ sid }} .dn__media { margin: 0 auto 24px; max-width: 600px; }
+  #dn-{{ sid }} .dn__media img { width: 100%; height: auto; border-radius: 14px; display: block; }
+  #dn-{{ sid }} .dn__body { margin-top: 8px; }
+  #dn-{{ sid }} .dn__h2 { font-size: 1.5em; margin: 0 0 16px; text-align: center; }
+
+  #dn-{{ sid }} .dn__btn {
+    display: block; width: 100%; padding: 16px; border: 0; border-radius: 10px; cursor: pointer; line-height: 1.3; letter-spacing: normal; min-height: 0;
+    background: var(--dn-accent); color: var(--dn-accent-ink); font: inherit; font-size: 1.1em; font-weight: 800;
+    text-align: center; text-decoration: none;
+  }
+  #dn-{{ sid }} .dn__btn:hover { filter: brightness(1.08); }
+  #dn-{{ sid }} .dn__btn:focus-visible { outline: 3px solid var(--dn-text); outline-offset: 3px; }
+  #dn-{{ sid }} .dn__btn[disabled] { opacity: .5; cursor: not-allowed; }
+  #dn-{{ sid }} .dn__note { font-size: .9em; color: var(--dn-muted); margin: 10px 0 0; }
+
+  #dn-{{ sid }} .dn__tiers { display: grid; gap: 16px; }
+  #dn-{{ sid }} .dn__tier { border: 1px solid var(--dn-line); border-radius: 12px; padding: 20px; background: color-mix(in srgb, var(--dn-bg) 92%, white); }
+  #dn-{{ sid }} .dn__tier:hover { border-color: var(--dn-accent); }
+  #dn-{{ sid }} .dn__badge { display: inline-block; align-self: flex-start; font-size: .8em; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--dn-accent); color: var(--dn-accent-ink); margin-bottom: 8px; }
+
+  #dn-{{ sid }} .dn__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #dn-{{ sid }} .dn__fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #dn-{{ sid }} label.dn__tier { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
+  #dn-{{ sid }} .dn__tier-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  #dn-{{ sid }} .dn__tier-amount { display: block; font-size: 1.6em; font-weight: 800; line-height: 1.2; margin: 0; }
+  #dn-{{ sid }} .dn__tier-title { display: block; font-size: 1.1em; font-weight: 700; margin: 2px 0 4px; }
+  #dn-{{ sid }} .dn__tier-text { display: block; color: var(--dn-muted); line-height: 1.6; margin: 0; }
+  #dn-{{ sid }} .dn__radio { width: 22px; height: 22px; margin: 6px 0 0; accent-color: var(--dn-accent); flex: 0 0 auto; }
+  #dn-{{ sid }} .dn__tier:has(.dn__radio:checked) { border: 2px solid var(--dn-accent); background: color-mix(in srgb, var(--dn-accent) 7%, var(--dn-bg)); }
+  #dn-{{ sid }} .dn__radio:focus-visible { outline: 3px solid var(--dn-text); outline-offset: 2px; }
+  #dn-{{ sid }} .dn__tier--custom[hidden] { display: none; }
+  #dn-{{ sid }} .dn__custom-choice { display: flex; gap: 14px; align-items: center; cursor: pointer; }
+  #dn-{{ sid }} .dn__custom-choice .dn__radio { margin: 0; }
+  #dn-{{ sid }} .dn__custom-field { display: flex; align-items: center; gap: 8px; margin-top: 12px; border: 1px solid color-mix(in srgb, var(--dn-text) 45%, transparent); border-radius: 10px; padding: 0 14px; background: var(--dn-bg); }
+  #dn-{{ sid }} .dn__custom-field:focus-within { outline: 3px solid var(--dn-text); outline-offset: 2px; }
+  #dn-{{ sid }} .dn__cur { font-weight: 800; font-size: 1.3em; }
+  #dn-{{ sid }} .dn__input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 1.3em; font-weight: 700; padding: 12px 0; outline: none; width: 100%; height: auto; margin: 0; border-radius: 0; box-shadow: none; }
+  #dn-{{ sid }} .dn__hint { display: block; font-size: .85em; color: var(--dn-muted); margin-top: 6px; }
+  #dn-{{ sid }} .dn__error { color: #b3261e; font-weight: 700; margin: 12px 0 0; min-height: 0; }
+  #dn-{{ sid }} .dn__error:empty { display: none; }
+  #dn-{{ sid }} .dn__submit { margin-top: 16px; }
+  #dn-{{ sid }} .dn__app { margin-top: 20px; }
+  #dn-{{ sid }} .dn__warn { background: #fff4ce; color: #4a3b00; padding: 10px 14px; border-radius: 8px; margin: 0 0 10px; font-size: .9em; direction: ltr; text-align: left; }
+
+  #dn-{{ sid }} .dn__select { display: block; width: 100%; margin: 12px 0 0; padding: 12px 14px; height: auto; min-height: 0; font: inherit; font-size: 1.15em; font-weight: 700; color: inherit; background-color: var(--dn-bg); border: 1px solid color-mix(in srgb, var(--dn-text) 45%, transparent); border-radius: 10px; box-shadow: none; appearance: auto; -webkit-appearance: menulist; }
+  #dn-{{ sid }} .dn__select:focus-visible { outline: 3px solid var(--dn-text); outline-offset: 2px; }
+  #dn-{{ sid }} .dn__tier:has(.dn__radio:disabled) { opacity: .55; }
+</style>
+
+<div id="dn-{{ sid }}"{% if section.settings.direction != 'auto' %} dir="{{ section.settings.direction }}"{% endif %}>
+  <div class="dn">
+    <header class="dn__head">
+      <h1 class="dn__title">{{ section.settings.heading | default: page.title | default: dn_product.title }}</h1>
+      {%- if section.settings.subheading != blank -%}<p class="dn__sub">{{ section.settings.subheading }}</p>{%- endif -%}
+    </header>
+
+    {%- if section.settings.image != blank -%}
+      <div class="dn__media">{{ section.settings.image | image_url: width: 1200 | image_tag: loading: 'eager', sizes: '(min-width: 640px) 600px, 100vw', alt: section.settings.image.alt }}</div>
+    {%- endif -%}
+
+    <div class="dn__body">
+      <section aria-labelledby="dn-amounts-{{ sid }}">
+        <h2 class="dn__h2" id="dn-amounts-{{ sid }}">{{ section.settings.amounts_label }}</h2>
+
+        {%- if dn_product == blank -%}
+          {%- if request.design_mode -%}<p class="dn__warn">Choose the donation product in the section settings, or put this section on the donation product's own template.</p>{%- endif -%}
+        {%- else -%}
+          {%- liquid
+            assign min_amt = section.settings.min_amount | default: 1
+            assign max_amt = section.settings.max_amount | default: 100000
+            assign min_cents = min_amt | times: 100
+            assign notes = false
+            if request.design_mode and section.settings.show_setup_notes
+              assign notes = true
+            endif
+            assign unit_variant = nil
+            if section.settings.allow_typed
+              for v in dn_product.variants
+                if v.price == 100
+                  assign unit_variant = v
+                  break
+                endif
+              endfor
+            endif
+            assign used_ids = ','
+            assign any_checked = false
+            assign shown_tiers = 0
+          -%}
+
+          {%- if notes -%}
+            {%- if section.settings.donation_product == blank -%}
+              <p class="dn__warn">Tip: choose the donation product in this section's settings (Donations → Donation product). Until you do, the editor shows the amounts of whichever product is being previewed ("{{ dn_product.title | escape }}").</p>
+            {%- endif -%}
+            {%- if deny_count > 0 -%}
+              <p class="dn__warn">⚠ {{ deny_count }} amount(s) on the donation product are not set to "Continue selling when out of stock". Donors cannot choose them.</p>
+            {%- endif -%}
+            {%- if section.settings.allow_typed -%}
+              {%- if unit_variant == nil -%}
+                <p class="dn__warn">⚠ Typed amounts need a variant priced exactly 1 on the donation product. Until you add it, the typing box stays hidden.</p>
+              {%- else -%}
+                <p class="dn__warn">Typed amounts with no matching price are sent as units of 1. Settings → Checkout → Advanced preferences → Add-to-cart limit must be OFF, or at least {{ max_amt }}.</p>
+              {%- endif -%}
+            {%- endif -%}
+          {%- endif -%}
+
+          {%- form 'product', dn_product, class: 'dn__form', novalidate: 'novalidate' -%}
+            <input type="hidden" name="id" value="{{ dn_product.selected_or_first_available_variant.id }}" data-dn-id>
+            <input type="hidden" name="quantity" value="1" data-dn-qty>
+            <input type="hidden" name="return_to" value="{% if mode == 'cart' %}{{ routes.cart_url }}{% else %}/checkout{% endif %}">
+
+            <fieldset class="dn__fieldset">
+              <legend class="dn__sr">{{ section.settings.amounts_label }}</legend>
+              <div class="dn__tiers">
+                {%- for block in tier_blocks -%}
+                  {%- liquid
+                    assign amt = block.settings.amount | default: 0 | round
+                    assign amt_cents = amt | times: 100
+                    assign tier_variant = nil
+                    for v in dn_product.variants
+                      if v.price == amt_cents
+                        assign tier_variant = v
+                        break
+                      endif
+                    endfor
+                  -%}
+                  {%- if tier_variant -%}
+                    {%- liquid
+                      assign used_ids = used_ids | append: tier_variant.id | append: ','
+                      assign shown_tiers = shown_tiers | plus: 1
+                      assign is_checked = false
+                      if block.settings.featured and any_checked == false and tier_variant.available
+                        assign is_checked = true
+                        assign any_checked = true
+                      endif
+                    -%}
+                    <label class="dn__tier{% if block.settings.featured %} dn__tier--featured{% endif %}" {{ block.shopify_attributes }}>
+                      <input class="dn__radio" type="radio" name="dn_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
+                      <span class="dn__tier-body">
+                        {%- if block.settings.featured -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
+                        <span class="dn__tier-amount">{{ tier_variant.price | money_without_trailing_zeros }}</span>
+                        {%- if block.settings.title != blank -%}<span class="dn__tier-title">{{ block.settings.title }}</span>{%- endif -%}
+                        {%- if block.settings.text != blank -%}<span class="dn__tier-text">{{ block.settings.text | strip_html }}</span>{%- endif -%}
+                      </span>
+                    </label>
+                  {%- elsif notes -%}
+                    <p class="dn__warn" {{ block.shopify_attributes }}>⚠ No variant priced {{ amt_cents | money_without_trailing_zeros }} on the donation product, so visitors do not see this amount. Add a variant with that price (Products → the donation product → Variants), or change this block's amount.</p>
+                  {%- endif -%}
+                {%- endfor -%}
+
+                {%- liquid
+                  assign other_count = 0
+                  assign sorted_variants = dn_product.variants | sort: 'price'
+                -%}
+                {%- capture other_options -%}
+                  {%- for v in sorted_variants -%}
+                    {%- if v.price > 100 and v.price >= min_cents -%}
+                      {%- assign token = ',' | append: v.id | append: ',' -%}
+                      {%- unless used_ids contains token -%}
+                        {%- assign other_count = other_count | plus: 1 -%}
+                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
+                      {%- endunless -%}
+                    {%- endif -%}
+                  {%- endfor -%}
+                {%- endcapture -%}
+
+                {%- if section.settings.allow_custom and other_count > 0 -%}
+                  <div class="dn__tier dn__tier--custom"{% unless request.design_mode %} hidden{% endunless %} data-dn-js>
+                    <label class="dn__custom-choice">
+                      <input class="dn__radio" type="radio" name="dn_amount" value="" data-dn-other-radio>
+                      <span class="dn__tier-title">{{ section.settings.custom_label }}</span>
+                    </label>
+                    <select class="dn__select" id="dn-other-{{ sid }}" aria-label="{{ section.settings.custom_label | escape }}" aria-describedby="dn-err-{{ sid }}" data-dn-select>
+                      <option value="">{{ section.settings.custom_placeholder }}</option>
+                      {{ other_options }}
+                    </select>
+                  </div>
+                {%- endif -%}
+
+                {%- if section.settings.allow_typed and unit_variant -%}
+                  <div class="dn__tier dn__tier--custom"{% unless request.design_mode %} hidden{% endunless %} data-dn-js>
+                    <label class="dn__custom-choice">
+                      <input class="dn__radio" type="radio" name="dn_amount" value="" data-dn-typed-radio>
+                      <span class="dn__tier-title">{{ section.settings.typed_label }}</span>
+                    </label>
+                    <label class="dn__custom-field" for="dn-typed-{{ sid }}">
+                      <span class="dn__cur" aria-hidden="true">{{ section.settings.currency_symbol }}</span>
+                      <input id="dn-typed-{{ sid }}" class="dn__input" type="number" inputmode="numeric" min="{{ min_amt }}" max="{{ max_amt }}" step="1"
+                        aria-label="{{ section.settings.typed_label | escape }} ({{ section.settings.currency_symbol }})"
+                        aria-describedby="dn-hint-{{ sid }} dn-err-{{ sid }}" data-dn-typed-input>
+                    </label>
+                    <span class="dn__hint" id="dn-hint-{{ sid }}">{{ section.settings.custom_hint }} {{ min_amt | times: 100 | money_without_trailing_zeros }}–{{ max_amt | times: 100 | money_without_trailing_zeros }}</span>
+                  </div>
+                {%- endif -%}
+              </div>
+            </fieldset>
+
+            {%- if notes and shown_tiers == 0 and other_count == 0 -%}
+              <p class="dn__warn">⚠ No amounts to show. The donation product needs variants priced at your donation amounts.</p>
+            {%- endif -%}
+
+            {%- for block in section.blocks -%}
+              {%- if block.type == '@app' -%}
+                <div class="dn__app" {{ block.shopify_attributes }}>{% render block %}</div>
+              {%- endif -%}
+            {%- endfor -%}
+
+            <p class="dn__error" id="dn-err-{{ sid }}" role="alert" aria-live="assertive" data-dn-error></p>
+            <button type="submit" name="add" class="dn__btn dn__submit" data-dn-submit{% unless request.design_mode %} disabled{% endunless %}>
+              {{ section.settings.button_label }} <span data-dn-total></span>
+            </button>
+            <noscript><p class="dn__note">JavaScript נדרש כדי לתרום · JavaScript is required to donate.</p></noscript>
+          {%- endform -%}
+        {%- endif -%}
+
+        {%- if section.settings.receipt_note != blank -%}<p class="dn__note">{{ section.settings.receipt_note }}</p>{%- endif -%}
+        {%- if section.settings.tax_note != blank -%}<p class="dn__note">{{ section.settings.tax_note }}</p>{%- endif -%}
+        {%- if section.settings.org_line != blank -%}<p class="dn__note">{{ section.settings.org_line }}</p>{%- endif -%}
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var root = document.getElementById('dn-{{ sid }}');
+    if (!root) return;
+    var form = root.querySelector('.dn__form');
+    if (!form) return;
+
+    var cfg = {
+      sym: {{ section.settings.currency_symbol | json }},
+      min: {{ section.settings.min_amount | default: 1 | json }},
+      max: {{ section.settings.max_amount | default: 100000 | json }},
+      mode: {{ mode | json }},
+      cartUrl: {{ routes.cart_url | default: '/cart' | json }},
+      productId: {{ dn_product.id | default: 0 | json }},
+      unitId: {% if unit_variant %}{{ unit_variant.id | json }}{% else %}null{% endif %},
+      msgEmpty: {{ section.settings.error_empty | json }},
+      msgMin: {{ section.settings.error_min | json }},
+      msgMax: {{ section.settings.error_max | json }}
+    };
+
+    var idInput = form.querySelector('[data-dn-id]');
+    var qtyInput = form.querySelector('[data-dn-qty]');
+    var btn = form.querySelector('[data-dn-submit]');
+    var err = form.querySelector('[data-dn-error]');
+    var total = form.querySelector('[data-dn-total]');
+    var otherRadio = form.querySelector('[data-dn-other-radio]');
+    var select = form.querySelector('[data-dn-select]');
+    var typedRadio = form.querySelector('[data-dn-typed-radio]');
+    var typedInput = form.querySelector('[data-dn-typed-input]');
+    var i;
+
+    /* Boxes that need this script are hidden until it runs. */
+    var jsOnly = form.querySelectorAll('[data-dn-js]');
+    for (i = 0; i < jsOnly.length; i++) jsOnly[i].hidden = false;
+
+    /* price in cents -> variant id, for every amount on the page */
+    var byCents = {};
+    var priced = form.querySelectorAll('[data-cents]');
+    for (i = 0; i < priced.length; i++) {
+      if (!priced[i].disabled && priced[i].value) byCents[priced[i].getAttribute('data-cents')] = priced[i].value;
+    }
+
+    function checkedRadio() { return form.querySelector('input[name="dn_amount"]:checked'); }
+
+    function money(cents) {
+      return cfg.sym + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    /* What the donor has chosen: { id, qty, cents } or { error } */
+    function current() {
+      var r = checkedRadio();
+      if (!r) return { error: cfg.msgEmpty };
+      if (r === otherRadio) {
+        var o = select.options[select.selectedIndex];
+        if (!o || !o.value) return { error: cfg.msgEmpty, focus: select };
+        return { id: o.value, qty: 1, cents: parseInt(o.getAttribute('data-cents'), 10) };
+      }
+      if (r === typedRadio) {
+        var a = parseInt(typedInput.value, 10);
+        if (!(a > 0)) return { error: cfg.msgEmpty, focus: typedInput };
+        if (a < cfg.min) return { error: cfg.msgMin + ' ' + cfg.sym + cfg.min, focus: typedInput, cents: a * 100 };
+        if (a > cfg.max) return { error: cfg.msgMax + ' ' + cfg.sym + cfg.max.toLocaleString('en-US'), focus: typedInput, cents: a * 100 };
+        var exact = byCents[String(a * 100)];
+        if (exact) return { id: exact, qty: 1, cents: a * 100 };
+        return { id: cfg.unitId, qty: a, cents: a * 100 };
+      }
+      return { id: r.value, qty: 1, cents: parseInt(r.getAttribute('data-cents'), 10) };
+    }
+
+    function refresh() {
+      var c = current();
+      err.textContent = '';
+      if (typedInput) typedInput.setAttribute('aria-invalid', 'false');
+      total.textContent = c.cents > 0 ? '· ' + money(c.cents) : '';
+      if (c.id) {
+        var moved = String(idInput.value) !== String(c.id);
+        idInput.value = c.id;
+        qtyInput.value = c.qty;
+        /* Theme convention: announce the chosen variant, so app blocks (such as Easify) can follow it. */
+        if (moved) {
+          try { idInput.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {}
+        }
+      }
+      return c;
+    }
+
+    form.addEventListener('change', function (e) {
+      if (e.target === select && select.value) otherRadio.checked = true;
+      refresh();
+    });
+    if (typedInput) {
+      typedInput.addEventListener('input', function () { typedRadio.checked = true; refresh(); });
+    }
+
+    function b64url(s) {
+      return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    form.addEventListener('submit', function (e) {
+      var c = refresh();
+      if (c.error || !c.id) {
+        e.preventDefault();
+        err.textContent = c.error || cfg.msgEmpty;
+        if (c.focus) {
+          if (c.focus === typedInput) typedInput.setAttribute('aria-invalid', 'true');
+          c.focus.focus();
+        }
+        return;
+      }
+      if (cfg.mode !== 'permalink') return; /* normal add-to-cart form */
+
+      /* Straight to payment with only this donation: /cart/{variant}:{quantity} */
+      e.preventDefault();
+      var url = cfg.cartUrl.replace(/\/$/, '') + '/' + c.id + ':' + c.qty;
+      var props = {}, has = false;
+      try {
+        new FormData(form).forEach(function (v, k) {
+          var m = /^properties\[(.+)\]$/.exec(k);
+          if (m && typeof v === 'string' && v !== '') { props[m[1]] = v; has = true; }
+        });
+        if (has) url += '?properties=' + b64url(JSON.stringify(props));
+      } catch (x) {}
+      window.location.assign(url);
+    });
+
+    /* "Add to cart, then payment" mode: when the donor comes back to this page,
+       remove donations left in the cart by an earlier attempt, so they are not charged twice. */
+    if (cfg.mode === 'form' && window.fetch && cfg.productId) {
+      window.addEventListener('pageshow', function () {
+        var base = cfg.cartUrl.replace(/\/$/, '');
+        fetch(base + '.js', { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (cart) {
+            var updates = {}, n = 0, items = cart.items || [];
+            for (var j = 0; j < items.length; j++) {
+              if (items[j].product_id === cfg.productId) { updates[items[j].key] = 0; n++; }
+            }
+            if (!n) return;
+            return fetch(base + '/update.js', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ updates: updates })
+            });
+          })
+          .catch(function () {});
+      });
+    }
+
+    if (!checkedRadio()) {
+      var first = form.querySelector('input[name="dn_amount"][data-cents]:not([disabled])');
+      if (first) first.checked = true;
+    }
+    refresh();
+    if (btn && form.querySelector('input[name="dn_amount"]:not([disabled])')) btn.disabled = false;
+  })();
+</script>
+
+
+{% schema %}
+{
+  "name": "Donation page",
+  "tag": "section",
+  "class": "donation-page",
+  "settings": [
+    { "type": "header", "content": "Page" },
+    { "type": "text", "id": "heading", "label": "Title (empty = page or product title)", "default": "עוזרים יחד — תרומה" },
+    { "type": "text", "id": "subheading", "label": "Subtitle", "default": "התרומה שלכם עוזרת למשפחות במשבר. תודה." },
+    { "type": "image_picker", "id": "image", "label": "Image (optional)", "info": "Add alt text to the image in Files." },
+    {
+      "type": "select", "id": "direction", "label": "Text direction",
+      "options": [
+        { "value": "rtl", "label": "Right to left (Hebrew)" },
+        { "value": "ltr", "label": "Left to right" },
+        { "value": "auto", "label": "Same as the theme" }
+      ],
+      "default": "rtl"
+    },
+
+    { "type": "header", "content": "Donations" },
+    { "type": "product", "id": "donation_product", "label": "Donation product", "info": "Choose the donation product: one variant per amount, each priced at its amount, with no tax and no shipping. If left empty, the section uses the product of the page it is on." },
+    { "type": "checkbox", "id": "show_setup_notes", "label": "Show setup warnings in the editor", "default": true, "info": "Yellow notes that only appear here in the theme editor, never to visitors." },
+    { "type": "checkbox", "id": "allow_custom", "label": "Show the \"other amount\" list", "default": true, "info": "Lists every amount of the donation product that is not highlighted by a Donation amount block." },
+    { "type": "number", "id": "min_amount", "label": "Smallest amount to offer", "default": 10 },
+    {
+      "type": "select", "id": "checkout_mode", "label": "After clicking donate",
+      "options": [
+        { "value": "auto", "label": "Automatic (recommended)" },
+        { "value": "permalink", "label": "Straight to payment, donation only" },
+        { "value": "form", "label": "Add to cart, then payment" },
+        { "value": "cart", "label": "Add to cart and show the cart" }
+      ],
+      "default": "auto",
+      "info": "Automatic goes straight to payment with only the donation. If an app block (such as Easify) is inside this section, the donation is added to the cart first so the app's fields are saved."
+    },
+    { "type": "checkbox", "id": "allow_typed", "label": "Also allow a freely typed amount", "default": false, "info": "Needs a variant priced exactly 1. A typed amount that has no matching variant appears at checkout as a quantity, and needs Settings → Checkout → Add-to-cart limit raised." },
+    { "type": "number", "id": "max_amount", "label": "Largest typed amount", "default": 50000 },
+    { "type": "text", "id": "currency_symbol", "label": "Currency symbol", "default": "₪", "info": "Used on the donate button and the typed-amount box. The amounts themselves follow the store's currency format." },
+
+    { "type": "header", "content": "Notes under the donate button" },
+    { "type": "text", "id": "receipt_note", "label": "Receipt note", "default": "קבלה לתרומה נשלחת במייל לאחר התשלום." },
+    { "type": "text", "id": "tax_note", "label": "Tax note", "default": "התרומות מוכרות לצורכי מס לפי סעיף 46.", "info": "Keep it only while your section 46 approval is valid." },
+    { "type": "text", "id": "org_line", "label": "Organization line", "default": "ע״ר 58-000000-0", "info": "Keep it short so the number stays on one line on phones." },
+
+    { "type": "header", "content": "Labels" },
+    { "type": "text", "id": "amounts_label", "label": "Heading above the amounts", "default": "בחרו סכום תרומה" },
+    { "type": "text", "id": "button_label", "label": "Donate button", "default": "לתרום" },
+    { "type": "text", "id": "featured_label", "label": "Featured badge", "default": "הכי פופולרי" },
+    { "type": "text", "id": "custom_label", "label": "\"Other amount\"", "default": "סכום אחר" },
+    { "type": "text", "id": "custom_placeholder", "label": "Other amount list: first line", "default": "בחרו סכום" },
+    { "type": "text", "id": "typed_label", "label": "\"Type an amount\"", "default": "הקלידו סכום" },
+    { "type": "text", "id": "custom_hint", "label": "Typed amount: range text", "default": "סכום בין" },
+    { "type": "text", "id": "error_empty", "label": "Error: no amount chosen", "default": "נא לבחור סכום תרומה." },
+    { "type": "text", "id": "error_min", "label": "Error: typed amount too small", "default": "הסכום המינימלי הוא" },
+    { "type": "text", "id": "error_max", "label": "Error: typed amount too large", "default": "לתרומה גבוהה יותר צרו קשר. הסכום המקסימלי באתר הוא" },
+
+    { "type": "header", "content": "Colors" },
+    { "type": "color", "id": "accent_color", "label": "Accent", "default": "#0b7a4b", "info": "Keep 4.5:1 contrast with the button text color." },
+    { "type": "color", "id": "accent_text_color", "label": "Button text", "default": "#ffffff" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#17211c" },
+    { "type": "color", "id": "background_color", "label": "Background", "default": "#ffffff" }
+  ],
+  "blocks": [
+    { "type": "@app" },
+    {
+      "type": "tier", "name": "Donation amount", "limit": 8,
+      "settings": [
+        { "type": "number", "id": "amount", "label": "Amount", "default": 100, "info": "Must equal the price of one variant of the donation product." },
+        { "type": "text", "id": "title", "label": "Title", "default": "סל מזון למשפחה" },
+        { "type": "richtext", "id": "text", "label": "What this amount achieves", "default": "<p>מממן סל מזון שבועי למשפחה אחת.</p>" },
+        { "type": "checkbox", "id": "featured", "label": "Highlight as most popular", "default": false }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Donation page",
+      "blocks": [
+        { "type": "tier", "settings": { "amount": 50, "title": "חבר/ה תומך/ת", "text": "<p>עוזר לנו לכסות עלויות שוטפות.</p>" } },
+        { "type": "tier", "settings": { "amount": 180, "title": "סל מזון למשפחה", "featured": true } },
+        { "type": "tier", "settings": { "amount": 360, "title": "חודש של סיוע", "text": "<p>מממן חודש שלם של סיוע למשפחה.</p>" } },
+        { "type": "tier", "settings": { "amount": 1000, "title": "שותפים לדרך", "text": "<p>מממן ליווי מלא לשלוש משפחות.</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

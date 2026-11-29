@@ -37,6 +37,21 @@ Its legal section covers Israel only; the US notes are in [`english-us/SETUP.txt
 **[`EASIFY.md`](EASIFY.md)** covers the Easify Product Options app: what it offers, how to add
 its fields to either page, and what to test.
 
+## Standalone donation page
+
+[`donation-page/`](donation-page/) holds a separate section, `donation-page.liquid`, for a plain
+Donate page: a title, the amounts, an "other amount" list and a donate button. It contains none of
+the campaign code and can be installed on its own or next to the campaign section.
+
+| Folder | Language | Wording | Preset amounts |
+| --- | --- | --- | --- |
+| [`donation-page/english/`](donation-page/english/) | English, left-to-right | United States: 501(c)(3), EIN, $ | 50 / 100 / 250 / 500 |
+| [`donation-page/hebrew/`](donation-page/hebrew/) | Hebrew, right-to-left | Israel: section 46, ע״ר, ₪ | 50 / 180 / 360 / 1000 |
+
+Each folder has the section, `general-donation-product-import.csv` (the page's own product, at
+`/products/donate`), `SETUP.txt` and previews. The page looks the same as the campaign section's
+**Simple donation** layout, and adds the tax note and the organization line under the donate button.
+
 ---
 
 ## How it works (the mechanism)
