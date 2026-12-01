@@ -66,6 +66,12 @@ buttons can instead come from "Donation amount" blocks with a title and a text, 
 same look as the campaign section's **Simple donation** layout. The tax note and the organization
 line are shown under the donate button.
 
+**Monthly gifts.** With the "Monthly giving" block added, a product that has a subscription plan
+offers "One-time" and "Monthly". The page always opens on One-time. A monthly gift is added to the
+cart with its plan (`selling_plan`) and sent on to payment; the charging each month is done by a
+subscription app such as Shopify Subscriptions, and needs a payment provider that Shopify accepts
+for subscriptions (Shopify Payments, PayPal Express, Authorize.net, or Stripe for some stores).
+
 ---
 
 ## How it works (the mechanism)

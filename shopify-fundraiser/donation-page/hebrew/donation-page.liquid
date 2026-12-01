@@ -28,6 +28,10 @@
   amount" blocks, each with a title and a text (setting "Amount buttons come from").
   Where "Track quantity" is on for a variant, also tick "Continue selling when out
   of stock", or donors cannot choose that amount.
+  Monthly gifts: add the "Monthly giving" block. On a product that has a subscription
+  plan (made in a subscription app such as Shopify Subscriptions) the page then offers
+  "One-time" and "Monthly". A monthly gift is added to the cart with its plan and sent
+  on to payment; the subscription app charges the card each month.
   Optional free typing: add a variant priced exactly 1 and tick "Also allow a
   freely typed amount". A typed amount with no matching variant is sent as that
   many 1-units, which needs Settings → Checkout → Add-to-cart limit raised.
@@ -66,11 +70,24 @@
   endif
 
   assign has_app_block = false
+  assign monthly_block = nil
   for block in section.blocks
     if block.type == '@app'
       assign has_app_block = true
+    elsif block.type == 'monthly'
+      assign monthly_block = block
     endif
   endfor
+  assign plan_count = 0
+  if dn_product != blank
+    for group in dn_product.selling_plan_groups
+      assign plan_count = plan_count | plus: group.selling_plans.size
+    endfor
+  endif
+  assign offer_monthly = false
+  if monthly_block != nil and plan_count > 0
+    assign offer_monthly = true
+  endif
   assign mode = section.settings.checkout_mode | default: 'auto'
   if mode == 'auto'
     if has_app_block
@@ -197,6 +214,14 @@
   #dn-{{ sid }} .dn__select:focus-visible { outline: 3px solid var(--dn-text); outline-offset: 2px; }
   #dn-{{ sid }} .dn__tier:has(.dn__radio:disabled) { opacity: .55; }
 
+  #dn-{{ sid }} .dn__freq { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0 0 16px; }
+  #dn-{{ sid }} .dn__freq-opt { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 10px; border: 1px solid var(--dn-line); border-radius: 12px; background: color-mix(in srgb, var(--dn-bg) 92%, white); font-weight: 700; cursor: pointer; }
+  #dn-{{ sid }} .dn__freq-opt:hover { border-color: var(--dn-accent); }
+  #dn-{{ sid }} .dn__freq-opt .dn__radio { margin: 0; }
+  #dn-{{ sid }} .dn__freq-opt:has(.dn__radio:checked) { border: 2px solid var(--dn-accent); background: color-mix(in srgb, var(--dn-accent) 7%, var(--dn-bg)); }
+  #dn-{{ sid }} .dn__plan-note { margin: 16px 0 0; padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--dn-accent) 8%, var(--dn-bg)); font-size: .95em; }
+  #dn-{{ sid }} .dn__plan-note[hidden] { display: none; }
+
   /* Grid layout: two amount buttons per row; an odd last one, and the boxes below, take the full row. */
   #dn-{{ sid }} .dn__tiers--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   #dn-{{ sid }} .dn__tiers--grid label.dn__tier { align-items: center; justify-content: center; gap: 10px; padding: 16px 10px; }
@@ -269,6 +294,12 @@
             if dn_product.selected_variant
               assign pre_id = dn_product.selected_variant.id
             endif
+            assign unit_plans = ''
+            if unit_variant and offer_monthly
+              for a in unit_variant.selling_plan_allocations
+                assign unit_plans = unit_plans | append: a.selling_plan.id | append: ','
+              endfor
+            endif
           -%}
 
           {%- if notes -%}
@@ -285,6 +316,36 @@
             {%- if deny_count > 0 -%}
               <p class="dn__warn">⚠ {{ deny_count }} amount(s) on the donation product are not set to "Continue selling when out of stock". Donors cannot choose them.</p>
             {%- endif -%}
+            {%- if monthly_block != nil -%}
+              {%- if plan_count == 0 -%}
+                <p class="dn__warn" {{ monthly_block.shopify_attributes }}>⚠ Monthly giving: "{{ dn_product.title | escape }}" has no subscription plan, so visitors see one-time donations only. Create a monthly plan in your subscription app and add this product to it.</p>
+              {%- else -%}
+                {%- liquid
+                  assign plan_missing = 0
+                  assign plan_repriced = 0
+                  for v in dn_product.variants
+                    if v.selling_plan_allocations.size == 0
+                      assign plan_missing = plan_missing | plus: 1
+                    else
+                      for a in v.selling_plan_allocations
+                        if a.price != v.price
+                          assign plan_repriced = plan_repriced | plus: 1
+                          break
+                        endif
+                      endfor
+                    endif
+                  endfor
+                -%}
+                {%- if plan_missing > 0 -%}
+                  <p class="dn__warn">⚠ Monthly giving: {{ plan_missing }} amount(s) of this product are not in the subscription plan, so donors who pick them cannot give monthly. Add the whole product to the plan.</p>
+                {%- endif -%}
+                {%- if plan_repriced > 0 -%}
+                  <p class="dn__warn">⚠ Monthly giving: the subscription plan changes the price of {{ plan_repriced }} amount(s), for example with a discount. The page shows the regular amounts, so set the plan's discount to 0.</p>
+                {%- endif -%}
+              {%- endif -%}
+            {%- elsif plan_count > 0 -%}
+              <p class="dn__warn">This product has a subscription plan. To offer monthly gifts on this page, add the "Monthly giving" block (Add block).</p>
+            {%- endif -%}
             {%- if section.settings.allow_typed -%}
               {%- if unit_variant == nil -%}
                 <p class="dn__warn">⚠ Typed amounts need a variant priced exactly 1 on the donation product. Until you add it, the typing box stays hidden.</p>
@@ -298,6 +359,39 @@
             <input type="hidden" name="id" value="{{ dn_product.selected_or_first_available_variant.id }}" data-dn-id>
             <input type="hidden" name="quantity" value="1" data-dn-qty>
             <input type="hidden" name="return_to" value="{% if mode == 'cart' %}{{ routes.cart_url }}{% else %}/checkout{% endif %}">
+
+            {%- if offer_monthly -%}
+              <input type="hidden" name="selling_plan" value="" disabled data-dn-plan>
+              <fieldset class="dn__fieldset" {{ monthly_block.shopify_attributes }}>
+                <legend class="dn__sr">{{ monthly_block.settings.frequency_label }}</legend>
+                <div class="dn__freq">
+                  {%- unless dn_product.requires_selling_plan -%}
+                    <label class="dn__freq-opt">
+                      <input class="dn__radio" type="radio" name="dn_frequency" value="" checked>
+                      <span>{{ monthly_block.settings.onetime_label }}</span>
+                    </label>
+                  {%- endunless -%}
+                  {%- assign plan_index = 0 -%}
+                  {%- for group in dn_product.selling_plan_groups -%}
+                    {%- for plan in group.selling_plans -%}
+                      {%- liquid
+                        assign plan_index = plan_index | plus: 1
+                        assign plan_label = plan.name
+                        assign plan_suffix = plan.name
+                        if plan_count == 1
+                          assign plan_label = monthly_block.settings.monthly_label | default: plan.name
+                          assign plan_suffix = monthly_block.settings.monthly_suffix | default: plan_label
+                        endif
+                      -%}
+                      <label class="dn__freq-opt">
+                        <input class="dn__radio" type="radio" name="dn_frequency" value="{{ plan.id }}" data-suffix="{{ plan_suffix | escape }}"{% if dn_product.requires_selling_plan and plan_index == 1 %} checked{% endif %}>
+                        <span>{{ plan_label | escape }}</span>
+                      </label>
+                    {%- endfor -%}
+                  {%- endfor -%}
+                </div>
+              </fieldset>
+            {%- endif -%}
 
             <fieldset class="dn__fieldset">
               <legend class="dn__sr">{{ section.settings.amounts_label }}</legend>
@@ -328,9 +422,15 @@
                           assign is_checked = true
                           assign any_checked = true
                         endif
+                        assign v_plans = ''
+                        if offer_monthly
+                          for a in tier_variant.selling_plan_allocations
+                            assign v_plans = v_plans | append: a.selling_plan.id | append: ','
+                          endfor
+                        endif
                       -%}
                       <label class="dn__tier{% if block.settings.featured %} dn__tier--featured{% endif %}" {{ block.shopify_attributes }}>
-                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
+                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ tier_variant.id }}" data-cents="{{ tier_variant.price }}"{% if offer_monthly %} data-plans="{{ v_plans }}"{% endif %}{% if is_checked %} checked{% endif %}{% unless tier_variant.available %} disabled{% endunless %}>
                         <span class="dn__tier-body">
                           {%- if block.settings.featured -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
                           <span class="dn__tier-amount">{{ tier_variant.price | money_without_trailing_zeros }}</span>
@@ -367,9 +467,15 @@
                         if v_plain != v_amount and v.title != 'Default Title'
                           assign v_label = v.title
                         endif
+                        assign v_plans = ''
+                        if offer_monthly
+                          for a in v.selling_plan_allocations
+                            assign v_plans = v_plans | append: a.selling_plan.id | append: ','
+                          endfor
+                        endif
                       -%}
                       <label class="dn__tier{% if is_popular %} dn__tier--featured{% endif %}">
-                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ v.id }}" data-cents="{{ v.price }}"{% if is_checked %} checked{% endif %}{% unless v.available %} disabled{% endunless %}>
+                        <input class="dn__radio" type="radio" name="dn_amount" value="{{ v.id }}" data-cents="{{ v.price }}"{% if offer_monthly %} data-plans="{{ v_plans }}"{% endif %}{% if is_checked %} checked{% endif %}{% unless v.available %} disabled{% endunless %}>
                         <span class="dn__tier-body">
                           {%- if is_popular and section.settings.featured_label != blank -%}<span class="dn__badge">{{ section.settings.featured_label }}</span>{%- endif -%}
                           <span class="dn__tier-amount">{{ v.price | money_without_trailing_zeros }}</span>
@@ -397,8 +503,14 @@
                             assign opt_selected = true
                             assign pre_in_list = true
                           endif
+                          assign v_plans = ''
+                          if offer_monthly
+                            for a in v.selling_plan_allocations
+                              assign v_plans = v_plans | append: a.selling_plan.id | append: ','
+                            endfor
+                          endif
                         -%}
-                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% if opt_selected %} selected{% endif %}{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
+                        <option value="{{ v.id }}" data-cents="{{ v.price }}"{% if offer_monthly %} data-plans="{{ v_plans }}"{% endif %}{% if opt_selected %} selected{% endif %}{% unless v.available %} disabled{% endunless %}>{{ v.price | money_without_trailing_zeros | strip_html }}</option>
                       {%- endunless -%}
                     {%- endif -%}
                   {%- endfor -%}
@@ -446,6 +558,9 @@
             {%- endfor -%}
 
             <p class="dn__error" id="dn-err-{{ sid }}" role="alert" aria-live="assertive" data-dn-error></p>
+            {%- if offer_monthly and monthly_block.settings.monthly_note != blank -%}
+              <p class="dn__plan-note" data-dn-plan-note hidden>{{ monthly_block.settings.monthly_note }}</p>
+            {%- endif -%}
             <button type="submit" name="add" class="dn__btn dn__submit" data-dn-submit{% unless request.design_mode %} disabled{% endunless %}>
               {{ section.settings.button_label }} <span data-dn-total></span>
             </button>
@@ -478,7 +593,10 @@
       unitId: {% if unit_variant %}{{ unit_variant.id | json }}{% else %}null{% endif %},
       msgEmpty: {{ section.settings.error_empty | json }},
       msgMin: {{ section.settings.error_min | json }},
-      msgMax: {{ section.settings.error_max | json }}
+      msgMax: {{ section.settings.error_max | json }},
+      monthly: {% if offer_monthly %}true{% else %}false{% endif %},
+      unitPlans: {% if offer_monthly %}{{ unit_plans | json }}{% else %}''{% endif %},
+      msgPlan: {% if offer_monthly %}{{ monthly_block.settings.unavailable_text | json }}{% else %}''{% endif %}
     };
 
     var idInput = form.querySelector('[data-dn-id]');
@@ -490,6 +608,8 @@
     var select = form.querySelector('[data-dn-select]');
     var typedRadio = form.querySelector('[data-dn-typed-radio]');
     var typedInput = form.querySelector('[data-dn-typed-input]');
+    var planInput = form.querySelector('[data-dn-plan]');
+    var planNote = form.querySelector('[data-dn-plan-note]');
     var i;
 
     /* Boxes that need this script are hidden until it runs. */
@@ -498,9 +618,18 @@
 
     /* price in cents -> variant id, for every amount on the page */
     var byCents = {};
+    var plansOf = {}; /* variant id -> the subscription plans it belongs to, "id,id," */
     var priced = form.querySelectorAll('[data-cents]');
     for (i = 0; i < priced.length; i++) {
       if (!priced[i].disabled && priced[i].value) byCents[priced[i].getAttribute('data-cents')] = priced[i].value;
+      if (priced[i].value) plansOf[priced[i].value] = priced[i].getAttribute('data-plans') || '';
+    }
+    if (cfg.unitId) plansOf[cfg.unitId] = cfg.unitPlans;
+
+    /* The chosen subscription plan, or null for a one-time gift. */
+    function chosenPlan() {
+      var r = form.querySelector('input[name="dn_frequency"]:checked');
+      return r && r.value ? r : null;
     }
 
     function checkedRadio() { return form.querySelector('input[name="dn_amount"]:checked'); }
@@ -534,7 +663,11 @@
       var c = current();
       err.textContent = '';
       if (typedInput) typedInput.setAttribute('aria-invalid', 'false');
-      total.textContent = c.cents > 0 ? '· ' + money(c.cents) : '';
+      var p = chosenPlan();
+      total.textContent = c.cents > 0 ? '· ' + money(c.cents) + (p ? ' ' + p.getAttribute('data-suffix') : '') : '';
+      /* The plan travels with the form only while a monthly gift is chosen. */
+      if (planInput) { planInput.value = p ? p.value : ''; planInput.disabled = !p; }
+      if (planNote) planNote.hidden = !p;
       if (c.id) {
         var moved = String(idInput.value) !== String(c.id);
         idInput.value = c.id;
@@ -570,6 +703,15 @@
         }
         return;
       }
+      var p = chosenPlan();
+      if (p) {
+        if ((',' + (plansOf[c.id] || '')).indexOf(',' + p.value + ',') === -1) {
+          e.preventDefault();
+          err.textContent = cfg.msgPlan;
+          return;
+        }
+        return; /* a monthly gift goes through the cart with its plan, then on to payment */
+      }
       if (cfg.mode !== 'permalink') return; /* normal add-to-cart form */
 
       /* Straight to payment with only this donation: /cart/{variant}:{quantity} */
@@ -586,9 +728,9 @@
       window.location.assign(url);
     });
 
-    /* "Add to cart, then payment" mode: when the donor comes back to this page,
+    /* "Add to cart, then payment" mode, and monthly gifts: when the donor comes back to this page,
        remove donations left in the cart by an earlier attempt, so they are not charged twice. */
-    if (cfg.mode === 'form' && window.fetch && cfg.productId) {
+    if ((cfg.mode === 'form' || cfg.monthly) && window.fetch && cfg.productId) {
       window.addEventListener('pageshow', function () {
         var base = cfg.cartUrl.replace(/\/$/, '');
         fetch(base + '.js', { credentials: 'same-origin' })
@@ -713,6 +855,18 @@
         { "type": "text", "id": "title", "label": "Title", "default": "סל מזון למשפחה" },
         { "type": "richtext", "id": "text", "label": "What this amount achieves", "default": "<p>מממן סל מזון שבועי למשפחה אחת.</p>" },
         { "type": "checkbox", "id": "featured", "label": "Highlight as most popular", "default": false }
+      ]
+    },
+    {
+      "type": "monthly", "name": "Monthly giving", "limit": 1,
+      "settings": [
+        { "type": "paragraph", "content": "Adds a one-time / monthly choice on products that have a subscription plan. The plan is made in a subscription app (for example Shopify Subscriptions), which also charges the card each month. One-time is always the choice the page opens with." },
+        { "type": "text", "id": "onetime_label", "label": "One-time choice", "default": "חד-פעמית" },
+        { "type": "text", "id": "monthly_label", "label": "Monthly choice", "default": "חודשית", "info": "If the product has more than one plan, each plan's own name is shown instead." },
+        { "type": "text", "id": "monthly_suffix", "label": "Words after the amount on the donate button", "default": "כל חודש" },
+        { "type": "text", "id": "monthly_note", "label": "Note shown while monthly is chosen", "default": "תרומה חודשית: הכרטיס יחויב בסכום זה בכל חודש עד לביטול.", "info": "Say here how a donor cancels." },
+        { "type": "text", "id": "frequency_label", "label": "Name of this choice (for screen readers)", "default": "תדירות התרומה" },
+        { "type": "text", "id": "unavailable_text", "label": "Error: this amount has no monthly option", "default": "סכום זה אינו זמין כתרומה חודשית. נא לבחור סכום אחר." }
       ]
     }
   ],

@@ -3,8 +3,9 @@ Donation page for Shopify (English, United States wording) - final files
 
 A plain "Donate" page: a title, a picture or YouTube clip, a description, the
 donation amounts, an "other amount" list and a donate button that goes straight
-to payment. It is a section of its own. It does not need the crowdfunding
-campaign section, and has no goal or progress bar.
+to payment. It can also offer a monthly gift (see MONTHLY GIFTS). It is a section
+of its own. It does not need the crowdfunding campaign section, and has no goal
+or progress bar.
 
 Each donation product gets its own page from the same template. The page takes
 its title, picture or clip, description and amounts from the product, so you
@@ -25,6 +26,8 @@ FILES
   preview-second-product.png            A second donation product on the same template:
                                         its own title, picture, description and amounts.
   preview-titled-amounts.png            The other look: amounts with a title and a text.
+  preview-monthly.png                   With the one-time / monthly choice, Monthly chosen.
+  preview-monthly-mobile.png            The same on a phone.
   preview-with-field.png                With an extra field. "Dedication name" is a
                                         stand-in that shows where an app's fields
                                         (such as Easify) appear.
@@ -175,13 +178,51 @@ EXTRA FIELDS WITH EASIFY (dedication name, message, anonymous gift ...)
   More detail, including what each Easify plan includes: EASIFY.md, in the
   main folder.
 
+MONTHLY GIFTS (a recurring payment every month)
+  The page can offer "One-time" and "Monthly": see preview-monthly.png. The monthly
+  charging is done by a subscription app, not by this page. The app holds the plan,
+  charges the card every month, emails the donor and lets them cancel.
+  What the store needs
+    - A subscription app. "Shopify Subscriptions", by Shopify, is free.
+    - A payment provider that Shopify accepts for subscriptions: Shopify Payments,
+      PayPal Express, Authorize.net or, for some stores, Stripe. With any other
+      provider, monthly gifts cannot go through Shopify's payment page.
+  22. In the subscription app, create a plan that repeats every 1 month, with NO
+      discount, and add your donation products to it. Add the whole product, so
+      that every amount is in the plan.
+  23. Theme editor > "donate" template > Donation page section >
+      Add block > Monthly giving. Save.
+      Do not also add the subscription app's own widget to this section.
+  24. Open the page. "One-time" and "Monthly" now appear above the amounts.
+      The page always opens on One-time; the donor has to choose Monthly.
+  25. In the Monthly giving block, check the texts: the two choices, the words
+      after the amount on the donate button, and the note shown while Monthly is
+      chosen. Say in that note how a donor cancels.
+  26. Test with a real card: choose Monthly and the smallest amount. The payment
+      page must show the gift as recurring every month. Afterwards cancel that
+      subscription in the app and refund the payment.
+  How it behaves
+    - A monthly gift is added to the cart with its plan and sent on to payment.
+      A one-time gift goes straight to payment, as before.
+    - Every monthly charge is a new order, so the donor gets an email each month.
+    - An amount that is not in the plan cannot be given monthly: the donor is
+      asked to choose another amount.
+    - Yellow notes in the editor tell you when the product has no plan, when an
+      amount is left out of the plan, and when the plan changes a price.
+  Not yet tested with a real subscription app: step 26 is the real test.
+  Law: say plainly that the gift repeats and how to cancel, and make cancelling
+  easy. The FTC and many US states have rules on automatic renewals; ask your
+  attorney.
+
 IF YOU ALSO RUN A CAMPAIGN PAGE
   The crowdfunding campaign page has its own section and its own product.
   Donations made on these pages are not added to the campaign's total.
 
 STATUS
   Tested with automated browser checks against a simulated store and with
-  Shopify's theme linter (no errors, no warnings). The checks cover two products
-  on one template, a YouTube clip, the amounts, and a stand-in field travelling
-  with the donation. Not yet run inside a real Shopify store, and not yet tested
-  with the real Easify app: steps 12, 13 and 21 are the real test.
+  Shopify's theme linter. The linter reports no errors; it gives one advisory, that
+  the file holds a lot of logic, which does not affect how the page runs. The
+  checks cover two products on one template, a YouTube clip, the amounts, one-time
+  and monthly gifts, and a stand-in field travelling with the donation. Not yet
+  run inside a real Shopify store, and not yet tested with the real Easify app or
+  a real subscription app: steps 12, 13, 21 and 26 are the real test.
