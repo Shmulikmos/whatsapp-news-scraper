@@ -64,6 +64,16 @@ Follow the format the user asked for. By default:
 
 If the text needs no changes, return it unchanged and say so.
 
+### When most of the text is empty
+
+If the edit would leave more `[NEED: ...]` placeholders than real sentences, or would cut more than about half the draft because it carries no facts, do not return a skeleton. Instead:
+
+1. Say in one or two sentences that the draft is mostly wording without facts, and name what does survive.
+2. List the missing facts as short questions, most important first, no more than six.
+3. Stop and wait for the answers, then run the full edit with them.
+
+If the user says they have no more facts to give, return the shortest honest version built only from what the draft states, without placeholders.
+
 Editing a file needs an explicit request to write; a path mentioned in passing does not authorize it. Edit prose only and leave code, commands, paths, and link targets as they are.
 
 ## Sources
