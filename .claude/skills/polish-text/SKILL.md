@@ -5,7 +5,7 @@ description: "Entry point for editing or polishing any existing text: tighten, p
 
 # Polish Text
 
-One pipeline over two vendored skills:
+One pipeline over vendored skills (plus `ig-human` for Instagram content, see Step 2):
 
 - `copy-editing` (`../copy-editing/SKILL.md`) decides **what the text should say to persuade**: clarity, proof, specificity, risk reversal.
 - `humanizer` (`../humanizer/SKILL.md`) decides **how it should sound**: the writer's voice, with no AI tells.
@@ -32,6 +32,20 @@ Decide three things before editing. Ask only if the answer changes the route and
 | Informal text (chat, comment, rant) | none | `humanizer`, which mostly leaves it alone |
 
 Plain prose skips `copy-editing` on purpose: its sweeps push toward benefits, proof, and emotion, which turns a news item or an update into a pitch.
+
+### Instagram content
+
+Text headed for Instagram (caption, Reel script, carousel, story, comment, reply, DM) uses `ig-human` (`../ig-human/SKILL.md`) as its humanize stage instead of `humanizer`. Its lexicon has an Instagram-specific block, it strips invisible characters, and the other `ig-*` skills already call it. If the destination is unclear, ask once.
+
+| Instagram text | What to run |
+|---|---|
+| English | `ig-human` in full: `humanize.py`, hand-rewrite of flagged lines, `detect.py` before and after. Then read the cleaned text once against humanizer §1, §2 and §6, because the script misses some of these, and repair any fragment a deletion left behind (for example a lone "Tips!"). |
+| Hebrew | `humanize.py` only, for invisible characters and typography. Ignore `detect.py`: it cannot read Hebrew words and its scores are meaningless there. Do the structural pass with Step 4 below. |
+| A selling caption (offer, donation ask) | `copy-editing` sweeps first, as for any persuasive text, then the row above. |
+
+Everything that is not for Instagram stays on `humanizer`, even when the request says "humanize": `ig-human` rewrites toward short spoken captions, which is wrong for an email, article or report.
+
+Report the `detect.py` score together with the text, never alone, and never describe a text as undetectable.
 
 ## Step 3: Conflict rules
 
@@ -80,5 +94,6 @@ Editing a file needs an explicit request to write; a path mentioned in passing d
 
 - `humanizer`: [blader/humanizer](https://github.com/blader/humanizer), MIT, v5.0.0.
 - `copy-editing`: [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills), MIT, v2.2.4.
+- `ig-human` and the other `ig-*` skills: [Jakeschincariol/instagram-agent-skill](https://github.com/Jakeschincariol/instagram-agent-skill), MIT, commit d03c56b.
 
-Both are vendored unmodified. To update one, replace its folder with the upstream version and re-check the section numbers cited above.
+All are vendored unmodified. To update one, replace its folder with the upstream version and re-check the section numbers cited above.
