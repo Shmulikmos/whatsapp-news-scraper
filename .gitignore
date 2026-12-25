@@ -34,3 +34,6 @@ Thumbs.db
 dist/
 build/
 credentials.json
+
+# BMad skills ship CSV data files that must be tracked
+!.claude/skills/**/*.csv
