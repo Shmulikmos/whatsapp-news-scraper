@@ -36,4 +36,9 @@ build/
 credentials.json
 
 # BMad skills ship CSV data files that must be tracked
+!.claude/skills/**/data/
+!.claude/skills/**/*.csv
+
+# Skill data files are part of the skills and must be tracked
+!.claude/skills/**/data/
 !.claude/skills/**/*.csv
